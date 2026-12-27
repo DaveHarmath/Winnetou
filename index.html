@@ -152,9 +152,12 @@ body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}b
 .seat .turn{font-size:11px;font-weight:800;text-transform:uppercase;background:var(--sky);color:#fff;border-radius:6px;padding:1px 6px}
 .seat .sg{margin-left:auto;font-size:24px;font-weight:800;line-height:1}.seat .sg small{font-size:12px;font-weight:600;color:var(--mute)}
 .seat .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:5px 0}.seat .bar i{display:block;height:100%;background:var(--good)}
-.seat .sr{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;font-weight:600}
-.seat .sr2{font-size:13px;color:var(--mute);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.backs{display:inline-flex}.backs i{width:11px;height:16px;border-radius:2px;background:linear-gradient(135deg,#7a3416,#b3261e);border:1px solid #f3e9d2;margin-right:-4px;box-shadow:0 1px 2px #0006}
+.seat .sr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
+.seat .st{display:flex;flex-direction:column;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid var(--line);border-radius:10px;padding:4px 2px;line-height:1.05}
+.seat .st i{font-style:normal;font-size:28px;line-height:1.1}.seat .st b{font-size:19px;font-weight:800}.seat .st small{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.seat .st.off{opacity:.45}
+.seat .sr2{font-size:14px;color:var(--mute);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.backs{display:inline-flex}.backs i{width:16px;height:23px;border-radius:2px;background:linear-gradient(135deg,#7a3416,#b3261e);border:1px solid #f3e9d2;margin-right:-4px;box-shadow:0 1px 2px #0006}
 #mybar .seat{max-width:none;border-top-width:1.5px;border-left:8px solid var(--c);box-shadow:none;margin-bottom:8px}
 #mapwrap{position:relative}
 #mapview{overflow:hidden;border-radius:10px;touch-action:pan-x pan-y;cursor:grab}
@@ -245,7 +248,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zg</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zh</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
