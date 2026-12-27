@@ -138,12 +138,18 @@ body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}b
 .dock.closed .dockb{display:none}.dock.closed .dk{transform:rotate(-90deg)}.dock.closed .dockh{border-radius:14px}
 #actdock{right:12px;top:12px;width:min(390px,calc(100vw - 24px));max-height:calc(100% - 24px)}
 #actdock .dockb{overflow:auto;padding:0 12px 12px}#actdock #prompt h3{margin-top:0}
-#handdock{left:12px;bottom:12px;max-width:calc(100% - 430px)}
-#handdock .dockb{padding:0 10px 6px}#handdock .hand{padding:8px 4px 6px}
-#handdock .hand>*{flex:0 0 200px;zoom:.8}
+/* kéz: legyező, mintha kézben tartanád (Dave, 2026-12-27) */
+#handdock{left:50%;right:auto;bottom:0;transform:translateX(-50%);background:transparent;border:0;box-shadow:none;pointer-events:none;align-items:center}
+#handdock .dockh{pointer-events:auto;width:auto;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:3px 12px;font-size:14px;box-shadow:0 4px 12px #0008;position:relative;z-index:60}
+#handdock .dockb{padding:0;overflow:visible}
+#handdock .hand{display:flex;justify-content:center;overflow:visible;padding:0 70px;gap:0;height:var(--fanh,170px);align-items:flex-start;pointer-events:none}
+#handdock .hand>*{flex:0 0 200px;width:200px;margin:0 -62px;pointer-events:auto;cursor:pointer;transform-origin:50% 100%;
+  transform:translateY(calc(var(--d,0) * var(--d,0) * 6px - 95px)) rotate(calc(var(--d,0) * 7deg)) scale(.56);transition:transform .18s ease,box-shadow .18s;z-index:var(--z,1);position:relative}
+#handdock .hand>*:hover,#handdock .hand>*.up{transform:translateY(-250px) rotate(0deg) scale(1.2);z-index:70;box-shadow:0 0 0 3px #ffd54a,0 18px 40px #000c}
+#handdock .hand>p.note{transform:none;margin:0;flex:none;width:auto;background:var(--panel);padding:6px 12px;border-radius:10px}
 #drawer:not([hidden]){position:absolute;right:0;top:0;bottom:0;z-index:9;width:min(620px,100vw);overflow:auto;background:var(--bg);padding:14px;box-shadow:-10px 0 30px #000a;display:flex;flex-direction:column;gap:12px}
 #drawer #mpbar{margin:0!important}
-@media(max-width:700px){#tbar{max-width:calc(100% - 24px);top:auto;bottom:calc(var(--handh,0px) + 20px)}#tbar button{padding:5px 8px;font-size:13px}#actdock{max-height:45%}#handdock{right:12px;max-width:none}#handdock .hand>*{zoom:.68}#handdock .hand>*{flex-basis:150px}}
+@media(max-width:700px){#tbar{max-width:calc(100% - 24px);top:auto;bottom:calc(var(--handh,0px) + 20px)}#tbar button{padding:5px 8px;font-size:13px}#actdock{max-height:45%}#handdock .hand{padding:0 50px;--fanh:130px}#handdock .hand>*{margin:0 -70px;transform:translateY(calc(var(--d,0) * var(--d,0) * 5px - 125px)) rotate(calc(var(--d,0) * 6deg)) scale(.46)}#handdock .hand>*:hover,#handdock .hand>*.up{transform:translateY(-300px) rotate(0deg) scale(.95)}}
 #seats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
 .seat{background:var(--panel);border:1.5px solid var(--line);border-top:6px solid var(--c);border-radius:14px;padding:8px 12px;min-width:220px;flex:1 1 220px;max-width:340px;box-shadow:0 4px 12px #0003}
 .seat.cur{box-shadow:0 0 0 3px var(--sky),0 4px 12px #0003}
@@ -248,7 +254,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zi</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zj</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

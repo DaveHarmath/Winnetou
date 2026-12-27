@@ -79,8 +79,9 @@ function camApply() { const view = $('tablevp'), W = $('world'); if (!view) retu
   W.style.transform = `translate(${CAM.x}px,${CAM.y}px) scale(${CAM.s})`; }
 function layoutTable() { const g = $('game'); if (!g || g.hidden) { document.body.classList.remove('ontable'); CAM.init = false; if ($('drawer')) $('drawer').hidden = true; return; } document.body.classList.add('ontable');
   const hd = document.querySelector('header'); document.documentElement.style.setProperty('--hdr', (hd ? hd.getBoundingClientRect().height : 0) + 'px');
-  const hh = $('handdock').offsetHeight; g.style.setProperty('--handh', (hh ? hh + 12 : 0) + 'px');
+  const hh = $('handdock').classList.contains('closed') ? 40 : window.innerWidth < 700 ? 150 : 190; g.style.setProperty('--handh', hh + 'px');
   if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; if (window.innerWidth < 700) { $('handdock').classList.add('closed'); const h2 = $('handdock').offsetHeight; g.style.setProperty('--handh', (h2 + 12) + 'px'); } camFit('map'); } }
+document.addEventListener('click', e => { const hc = e.target.closest('#hand > *'); if (hc && !e.target.closest('button')) { const was = hc.classList.contains('up'); [...$('hand').children].forEach(x => x.classList.remove('up')); if (!was) hc.classList.add('up'); } else if (!e.target.closest('#hand')) [...$('hand').children].forEach(x => x.classList.remove('up')); });
 document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); } });
 $('drawopen').addEventListener('click', () => { $('drawer').hidden = false; }); $('drawclose').addEventListener('click', () => { $('drawer').hidden = true; });
 new MutationObserver(() => layoutTable()).observe($('game'), { attributes: true, attributeFilter: ['hidden'] });
@@ -590,6 +591,7 @@ function render() {
   $('row').innerHTML = G.row.map((c, i) => card(c, me, `<span class="slotn">${i + 1}. hely</span>`,
     draw ? `<button data-a="take" data-v="${i}">Elveszem (1 akció)</button>` : '')).join('');
   $('hand').innerHTML = me && me.hand.length ? me.hand.map((c, i) => card(c, me, '', myTurn && playable(me, c) ? `<button class="main" data-a="play" data-v="${i}">Kijátszom (1 akció)</button>` : `<span class="why">${esc(whyNot(me, c))}</span>`, myTurn && playable(me, c))).join('') : '<p class="note">Üres a kezed.</p>';
+  { const hc = [...$('hand').children], n = hc.length; hc.forEach((el, i) => { el.style.setProperty('--d', (i - (n - 1) / 2).toFixed(2)); el.style.setProperty('--z', i + 1); }); }
   // játékosok
   { const goal = GOAL(), sp = p => p.specs.filter(s => s.done).length, z = v => v ? v : `<span class="z">0</span>`;
     $('score').innerHTML = `<table><thead><tr><th>Játékos</th><th>GYP (cél ${goal})</th><th>Arany</th><th>Prém</th><th>Fegyver</th><th>Bányász</th><th>Seb</th><th>Kéz</th><th>Spec. kész</th><th>Oldal</th><th>Hol van</th></tr></thead><tbody>${G.players.map(p => `<tr class="${p === G.cur ? 'cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><td>${p === G.cur ? '▶ ' : ''}<span class="dot"></span><b>${esc(nm(p))}</b></td><td><span class="gyp">${p.gyp}</span><span class="bar"><i style="width:${Math.min(100, p.gyp / goal * 100)}%"></i></span></td><td>${z(p.ar)}</td><td>${z(p.pr)}</td><td>${p.wl}</td><td>${p.ml || 1}</td><td>${p.wounds ? p.wounds + '/3' : '<span class="z">–</span>'}</td><td>${p.hand.length}</td><td>${z(sp(p))}</td><td>${p.side === 'A' ? 'A' : p.side === 'B' ? 'B' : '–'}</td><td>${seen(p) ? NAME[p.pos] : '<span class="z">rejtve</span>'}</td></tr>`).join('')}</tbody></table>`;
