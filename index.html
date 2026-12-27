@@ -11,9 +11,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rye&family=Luckiest+Guy&family=Oswald:wght@600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+:root{--bg:#f3e9d2;--panel:#fffaf0;--ink:#2a1f14;--mute:#6e5b45;--line:#d6c4a0;--acc:#b3261e;--sky:#2d6f9e;--good:#2e7d4f;--bad:#b3261e;--zI:#e9cf9b;--zK:#dccfa6;--zT:#cfd6bf}
+@supports (color: light-dark(#000, #fff)) {
 :root{color-scheme:light dark;--bg:light-dark(#f3e9d2,#1b1712);--panel:light-dark(#fffaf0,#262019);--ink:light-dark(#2a1f14,#f1e6d2);--mute:light-dark(#6e5b45,#b9a78c);
 --line:light-dark(#d6c4a0,#4a3e30);--acc:#b3261e;--sky:light-dark(#2d6f9e,#6fb3e0);--good:light-dark(#2e7d4f,#6cc58f);--bad:light-dark(#b3261e,#ff8a80);
 --zI:light-dark(#e9cf9b,#4a3a22);--zK:light-dark(#dccfa6,#3d3a2a);--zT:light-dark(#cfd6bf,#2f3a33)}
+} /* régebbi Safari: light-dark() nélkül a világos színek maradnak */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -132,6 +135,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
 </header>
 
 <div class="wrap" id="setup">
+  <div class="card" id="lobbycard" hidden style="margin-bottom:14px"></div>
   <div class="card">
     <h2>Új játék</h2>
     <div class="grid">
@@ -158,8 +162,9 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
         <label style="margin-top:10px;font-weight:400"><input type="checkbox" id="sh"> Rejtett figurák mutatása (csak teszthez)</label>
       </div>
     </div>
-    <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button></div>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zc</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
+    <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zd</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

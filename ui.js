@@ -30,9 +30,10 @@ function slots() {
 }
 $('n').addEventListener('change', slots);
 
-async function startGame() {
-  const n = +$('n').value, me = $('me').value; const want = [], hum = [];
-  for (let i = 1; i < n; i++) { want.push($('ai' + i).value); hum.push($('hu' + i).checked); }
+async function startGame(lob) {
+  let n = +$('n').value, me = $('me').value; const want = [], hum = [];
+  if (lob && lob.code) { n = lob.n; me = lob.hostCh; lob.guests.forEach(g => { want.push(g.ch); hum.push(true); }); while (want.length < n - 1) { want.push(''); hum.push(false); } }
+  else for (let i = 1; i < n; i++) { want.push($('ai' + i).value); hum.push($('hu' + i).checked); }
   const chosen = [me, ...want.filter(Boolean)];
   if (new Set(chosen).size !== chosen.length) { ask('Ütközés', 'Minden karakter csak egyszer szerepelhet. Válassz különbözőket, vagy állítsd „Véletlen”-re.', [{ l: 'Rendben', v: 1 }]); return; }
   SEED = parseInt($('seed').value) || 12345; WAR_AGE = 2; OPT = ''; speed = +$('sp').value;
@@ -53,9 +54,10 @@ async function startGame() {
   G.startedAt = Date.now(); G.saveId = G.startedAt + '-' + SEED; G.turnIdx = 0; G.roundOn = false;
   mpLeave();
   if (humans.length > 1) { // többjátékos parti
-    const code = genCode();
-    try { if (!inClaude()) { P2P.leave(); await P2P.host(code); } await mpConnect(code); } catch (e) { MP = null; ask('Többjátékos parti', 'A közös tároló most nem érhető el, ezért a parti nem indítható. Próbáld újra kicsit később, vagy játssz a gép ellen.', [{ l: 'Rendben', v: 1 }]); return; }
+    const code = (lob && lob.code) || genCode();
+    try { if (!inClaude() && !(lob && lob.code)) { P2P.leave(); await P2P.host(code); } await mpConnect(code); } catch (e) { MP = null; ask('Többjátékos parti', 'A közös tároló most nem érhető el, ezért a parti nem indítható. Próbáld újra kicsit később, vagy játssz a gép ellen.', [{ l: 'Rendben', v: 1 }]); return; }
     const mine = G.players.find(p => p.ch === me); await claimSeat(mine.id); MP.owners[mine.id] = { pid: mine.id, cid: CID, name: myName() };
+    if (lob && lob.code) { const db = await getMpDb(); for (const g of lob.guests) { const q = G.players.find(p => p.ch === g.ch); MP.owners[q.id] = { pid: q.id, cid: g.cid, name: g.name }; await db.doc(`partik/${code}/helyek/${q.id}`).set(MP.owners[q.id]); } }
     G.mpCode = code; G.saveId = 'parti-' + code; G.driver = CID;
   }
   over = false; GID++; $("setup").hidden = true; $('game').hidden = false;
@@ -63,7 +65,49 @@ async function startGame() {
   if (MP) { await pushState(); showInvite(); }
   loop();
 }
-$('start').addEventListener('click', startGame);
+$('start').addEventListener('click', () => startGame());
+// ---------- Parti barátokkal: váróterem, a meghívott maga választ karaktert (Dave, 2026-12-27) ----------
+let LOBBY = null;
+const inviteUrl = code => (inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]) + (inClaude() ? '' : '?parti=' + code);
+function lobbyBox(html) { const b = $('lobbycard'); b.hidden = false; b.innerHTML = html; b.scrollIntoView({ block: 'start' }); }
+async function lobbyHost() {
+  const n = +$('n').value, ch = $('me').value; if (n < 2) return; const code = genCode();
+  try { if (!inClaude()) { P2P.leave(); await P2P.host(code); } } catch (e) { return ask('Parti', 'A partit most nem sikerült létrehozni (nincs kapcsolat a közvetítővel). Próbáld újra kicsit később.', [{ l: 'Rendben', v: 1 }]); }
+  const db = await getMpDb(); if (!db) return ask('Parti', 'A közös tároló nem érhető el.', [{ l: 'Rendben', v: 1 }]);
+  LOBBY = { code, host: true, n, unsub: [] }; await db.doc(`partik/${code}/lobby`).set({ n, hostCh: ch, hostName: myName(), hostCid: CID, started: false });
+  LOBBY.unsub.push(db.collection(`partik/${code}/lobbyhely`).onSnapshot(q => { LOBBY.guests = q.docs.map(d => d.data()).filter(x => x.ch && !x.gone).sort((a, b) => a.t - b.t).filter((x, i, A) => A.findIndex(y => y.ch === x.ch) === i && x.ch !== $('me').value); drawHostLobby(); }));
+  drawHostLobby(); }
+function drawHostLobby() { if (!LOBBY || !LOBBY.host) return; const g = LOBBY.guests || [], url = inviteUrl(LOBBY.code);
+  lobbyBox(`<h2>Parti: ${LOBBY.code}</h2><p>Küldd el ezt a linket a barátaidnak. Aki megnyitja, beírja a nevét és kiválasztja a karakterét.${inClaude() ? ' (Nekik is a partikóddal kell csatlakozniuk.)' : ''}</p>
+    <div class="row"><input readonly value="${esc(url)}" style="flex:1;min-width:14em" id="lobbyurl"><button id="lobbycopy">Link másolása</button></div>
+    <p class="note">Te: <b>${esc(myName())}</b> – ${CH[$('me').value].nev}. A partit a te böngésződ tartja: maradjon nyitva a játék végéig.</p>
+    <h3>Csatlakoztak (${g.length + 1}/${LOBBY.n})</h3><ul>${g.map(x => `<li><b>${esc(x.name)}</b> – ${CH[x.ch].nev}</li>`).join('') || '<li class="note">Még senki – várunk a barátaidra…</li>'}</ul>
+    <p class="note">${LOBBY.n - 1 - g.length > 0 ? `A maradék ${LOBBY.n - 1 - g.length} helyen a gép játszik.` : 'Minden hely betelt.'}</p>
+    <div class="row"><button class="main" id="lobbystart" ${g.length ? '' : 'disabled'}>Indítás</button><button id="lobbycancel">Mégse</button></div>`);
+  $('lobbycopy').onclick = () => { const t = `Winnetou tesztjáték – gyere, játsszunk!\n${url}${inClaude() ? `\nPartikód: ${LOBBY.code}` : ''}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('lobbycopy').textContent = 'Kimásolva ✓'; }).catch(() => { $('lobbyurl').select(); }); };
+  $('lobbycancel').onclick = () => { LOBBY.unsub.forEach(u => u()); LOBBY = null; $('lobbycard').hidden = true; if (!inClaude()) P2P.leave(); };
+  $('lobbystart').onclick = async () => { const L = LOBBY; L.unsub.forEach(u => u()); const db = await getMpDb(); await db.doc(`partik/${L.code}/lobby`).set({ n: L.n, hostCh: $('me').value, hostName: myName(), hostCid: CID, started: true });
+    LOBBY = null; $('lobbycard').hidden = true; await startGame({ code: L.code, n: L.n, hostCh: $('me').value, guests: (L.guests || []).slice(0, L.n - 1) }); }; }
+async function lobbyGuest(code, connected) {
+  lobbyBox(`<h2>Meghívás: ${esc(code)}</h2><p>Kapcsolódás a partihoz…</p>`);
+  if (!inClaude() && !connected) { P2P.leave(); try { await P2P.join(code); } catch (e) { P2P.leave(); return lobbyBox(`<h2>Meghívás: ${esc(code)}</h2><p>Nem sikerült kapcsolódni. Lehet, hogy a parti gazdája bezárta a játékot, vagy még nem nyitotta meg. Kérd meg, hogy tartsa nyitva, és <a href="${esc(location.href)}">próbáld újra</a>.</p>`); } }
+  const db = await getMpDb(); LOBBY = { code, host: false, unsub: [] };
+  LOBBY.unsub.push(db.doc(`partik/${code}/lobby`).onSnapshot(s => { if (!s.exists) return; LOBBY.info = s.data(); drawGuestLobby(); }));
+  LOBBY.unsub.push(db.collection(`partik/${code}/lobbyhely`).onSnapshot(q => { LOBBY.guests = q.docs.map(d => d.data()).filter(x => x.ch && !x.gone); drawGuestLobby(); }));
+  LOBBY.unsub.push(db.doc(`partik/${code}`).onSnapshot(s => { if (!s.exists || !LOBBY || LOBBY.entered) return; const mine = (LOBBY.guests || []).find(g => g.cid === CID); if (!mine) return; LOBBY.entered = true; const L = LOBBY; L.unsub.forEach(u => u()); LOBBY = null; $('lobbycard').hidden = true; joinGame(code, true); })); }
+function drawGuestLobby() { if (!LOBBY || LOBBY.host || LOBBY.entered) return; const I = LOBBY.info; if (!I) return; const g = LOBBY.guests || [], mine = g.find(x => x.cid === CID);
+  const taken = [I.hostCh, ...g.filter(x => x.cid !== CID).map(x => x.ch)], full = g.filter(x => x.cid !== CID).length >= I.n - 1;
+  if (I.started && !mine) return lobbyBox(`<h2>Parti: ${esc(LOBBY.code)}</h2><p>Ez a parti már elindult nélküled. Kérj új meghívót.</p>`);
+  lobbyBox(`<h2>${esc(I.hostName)} meghívott a partijába (${esc(LOBBY.code)})</h2>
+    <p>Játékosok: ${I.n}. Már bent van: <b>${esc(I.hostName)}</b> (${CH[I.hostCh].nev})${g.filter(x => x.cid !== CID).map(x => `, <b>${esc(x.name)}</b> (${CH[x.ch].nev})`).join('')}. A maradék helyeken a gép játszik.</p>
+    ${mine ? `<p>✓ Bent vagy: <b>${esc(mine.name)}</b> – ${CH[mine.ch].nev}. Várunk, hogy ${esc(I.hostName)} elindítsa a játékot…</p><div class="row"><button id="lobbychg">Másik karaktert választok</button></div>`
+      : full ? '<p>Sajnos minden hely betelt.</p>' : `<label for="lobbyname">Neved</label><input id="lobbyname" maxlength="30" value="${esc(($('myname') && $('myname').value) || '')}">
+    <label for="lobbych" style="margin-top:10px">Kivel játszol?</label><select id="lobbych">${ALL.filter(c => !taken.includes(c)).map(c => `<option value="${c}">${CH[c].nev}</option>`).join('')}</select>
+    <div class="row" style="margin-top:12px"><button class="main" id="lobbyjoin">Beállok</button></div>`}`);
+  const j = $('lobbyjoin'); if (j) j.onclick = async () => { const name = $('lobbyname').value.trim() || 'Játékos'; $('myname').value = name; myName(); const db = await getMpDb(); await db.doc(`partik/${LOBBY.code}/lobbyhely/${CID}`).set({ cid: CID, name, ch: $('lobbych').value, t: Date.now() }); };
+  const c = $('lobbychg'); if (c) c.onclick = async () => { const db = await getMpDb(); const L = LOBBY; LOBBY.guests = g.filter(x => x.cid !== CID); await db.doc(`partik/${L.code}/lobbyhely/${CID}`).set({ cid: CID, name: mine.name, ch: '', t: mine.t, gone: true }); drawGuestLobby(); }; }
+$('lobbynew').addEventListener('click', lobbyHost);
+{ const pc = new URLSearchParams(location.search).get('parti'); if (pc) setTimeout(() => lobbyGuest(pc.trim().toUpperCase()), 100); }
 $('restart').addEventListener('click', () => { over = true; mpLeave(); if (waiting) { const w = waiting; waiting = null; w({ type: 'quit' }); } saveNow(); $('game').hidden = true; $('setup').hidden = false; setTimeout(listSaved, 1500); $('seed').value = Math.floor(Math.random() * 900000) + 100000; closeModal(); });
 
 // ---------- többjátékos parti (Dave, 2026-12-21) ----------
@@ -106,12 +150,12 @@ async function claimSeat(pid) { const db = await getMpDb(); const ref = db.doc(`
 function showInvite() { if (!MP) return; $('mpbar').hidden = false; $('mpcode').textContent = MP.code; }
 $('mpcopy').addEventListener('click', () => { if (!MP) return; const t = `Winnetou tesztjáték – csatlakozz a partimhoz!\n1. Nyisd meg: ${inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]}\n2. A kezdőképernyőn írd be a neved, és a „Csatlakozás partihoz” résznél ezt a kódot: ${MP.code}`;
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mpNote('A meghívó a vágólapra került – küldd el a barátodnak.')).catch(() => ask('Meghívó', `<textarea readonly style="width:100%;min-height:120px">${esc(t)}</textarea>`, [{ l: 'Bezárás', v: 1 }])); });
-async function joinGame() { const code = $('joincode').value.trim().toUpperCase(); if (!code) return;
+async function joinGame(preCode, connected) { const code = (typeof preCode === 'string' ? preCode : $('joincode').value).trim().toUpperCase(); if (!code) return;
   const fail = t => ask('Csatlakozás', t, [{ l: 'Rendben', v: 1 }]);
-  if (!inClaude()) { P2P.leave(); try { await P2P.join(code); } catch (e) { P2P.leave(); return fail(`Nem sikerült kapcsolódni a „${esc(code)}” partihoz. Ellenőrizd a kódot, és hogy a parti gazdájánál nyitva van-e a játék.`); } }
+  if (!inClaude() && !connected) { P2P.leave(); try { await P2P.join(code); } catch (e) { P2P.leave(); return fail(`Nem sikerült kapcsolódni a „${esc(code)}” partihoz. Ellenőrizd a kódot, és hogy a parti gazdájánál nyitva van-e a játék.`); } }
   const db = await getMpDb(); if (!db) return fail('A közös tároló nem érhető el. Be vagy jelentkezve a claude.ai-ra?');
   let s; try { s = await db.doc('partik/' + code).get(); } catch (e) { return fail('Nem sikerült elérni a partit. Próbáld újra.'); }
-  if (!s.exists) return fail(`Nincs „${esc(code)}” kódú parti. Ellenőrizd a kódot.`);
+  if (!s.exists) { let l = null; try { l = await db.doc(`partik/${code}/lobby`).get(); } catch (e) {} if (l && l.exists && !connected) { lobbyGuest(code, true); return; } return fail(`Nincs „${esc(code)}” kódú parti. Ellenőrizd a kódot.`); }
   mpLeave(); await mpConnect(code); const d = s.data(); MP.ver = d.ver; adopt(d.st);
   try { const hs = await db.collection('partik/' + code + '/helyek').get(); hs.docs.forEach(x => { const y = x.data(); MP.owners[y.pid] = y; }); } catch (e) {}
   if (!G.players.some(isMe)) { const free = G.players.filter(p => p.human && !MP.owners[p.id]);
@@ -120,7 +164,7 @@ async function joinGame() { const code = $('joincode').value.trim().toUpperCase(
       if (await claimSeat(pid)) { MP.owners[pid] = { pid, cid: CID, name: myName() }; db.collection('partik/' + code + '/jegyzetek').add({ r: G.round, s: `${myName()} csatlakozott (${CH[G.players[pid].ch].nev})`, t: Date.now() }).catch(() => {}); }
       else await fail('Ezt a helyet közben valaki elfoglalta.'); } }
   over = false; GID++; $('setup').hidden = true; $('game').hidden = false; showInvite(); render(); loop(); }
-$('join').addEventListener('click', joinGame);
+$('join').addEventListener('click', () => joinGame());
 function remoteMassacre() { if (!G.massacre) return; const k = G.massacre.r + G.massacre.node; if (MP.masSeen === k) return; MP.masSeen = k; massacrePopup(); }
 function massacrePopup() { return ask('VÉRENGZÉS', `<p>Tangua rajtaütése vérengzésbe torkollott: <b>${CNAME[G.massacre.node]}</b>. A közösség bizalma összeomlott, háborús ok került a helyszínre. Tangua −1 GYP.</p>`, [{ l: 'Tovább', v: 1 }]); }
 function waitText() { const p = G.cur; if (!p) return '<h3>Várakozás…</h3>';
