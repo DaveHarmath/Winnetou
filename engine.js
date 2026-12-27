@@ -344,7 +344,9 @@ function roll(men, cannon) { let h = cannon ? 2 : 0; for (let i = 0; i < men; i+
 function winPct(bonus, target, p) { let w = 0, n = 0; if (hasLegendW(p)) { for (let x = 1; x <= 6; x++) for (let y = 1; y <= 6; y++) { n++; if (Math.max(x, y) + bonus >= target) w++; } } else { for (let x = 1; x <= 6; x++) { n++; if (x + bonus >= target) w++; } } return Math.round(100 * w / n); }
 function battle(a, b, ac, bc, pl) { const r = check(a - 2 + (ac ? 1 : 0), 3 + b, pdie(pl).d); return { win: r.win, a: r.win ? 1 : 0, b: r.win ? 0 : 1, m: r.m, d: r.d, tot: r.tot, target: r.target }; }
 // Banditák elkergetése: általános akció (a token addig marad, amíg valaki el nem kergeti)
-function chaseBandit(p, pre) { log(`${nm(p)} megtámadja a banditákat`); if (fightBandit(p, pre)) gyp(p, 1, 'banditák'); }
+function chaseBandit(p, pre) { log(`${nm(p)} megtámadja a banditákat`); const sb = G.santerBanda === p.pos; if (fightBandit(p, pre)) { gyp(p, 1, 'banditák'); if (sb && !banditAt(p.pos)) { G.santerBanda = null; gyp(p, 2, 'bosszú'); log(`${nm(p)} megbosszulja Intschu-tschunát: +2 GYP`, 'good'); } } }
+// Bosszú (Dave, 2026-12-28): a Les az aranyúton után aki Santert párbajban legyőzi, +2 GYP (játékosonként egyszer)
+function revenge(w, l) { if (G.bosszu && l.ch === 'S' && w.ch !== 'S' && !(G.bosszuBy || []).includes(w.id)) { (G.bosszuBy = G.bosszuBy || []).push(w.id); gyp(w, 2, 'bosszú'); log(`${nm(w)} megbosszulja Intschu-tschunát: +2 GYP`, 'good'); } }
 // Rajtaütés (Tangua TA3): csata 4 harcos ↔ a közösség katonai értéke; nagy különbségű győzelem = VÉRENGZÉS (Dave, 2026-12-21)
 function raid(p, pre) { const node = p.pos, B0 = Math.max(0, (G.mil[node] || 3) - 1); const r = pre || battle(4, B0, false, false, p); // rajtaütés: a védelem 1-gyel kisebb (Dave, 2026-12-25)
   if (!pre) log(`Rajtaütés – ${CNAME[node]}: dobás ${r.tot}, kell ${r.target}`, 'bad');
@@ -371,12 +373,12 @@ function duelDie(me, other) { return pdie(me); }
 function challenge(a, b) { const xa = duelDie(a, b), xb = duelDie(b, a), da = xa.d, db = xb.d, ra = da + a.wl, rb = db + b.wl;
   log(`Párbaj: ${nm(a)} (kocka ${da}${xa.t} + fegyver ${a.wl} = ${ra}) – ${nm(b)} (kocka ${db}${xb.t} + fegyver ${b.wl} = ${rb})`, 'bad');
   if (ra === rb) { log('Döntetlen: senki nem sérül, senki nem veszít.'); return 0; }
-  const w = ra > rb ? a : b, l = w === a ? b : a; let loot = 'semmit';
+  const w = ra > rb ? a : b, l = w === a ? b : a; let loot = 'semmit'; revenge(w, l);
   if (l.ar > 0) { l.ar--; w.ar++; loot = '1 aranyat'; } else if (l.pr > 0) { l.pr--; w.pr++; loot = '1 prémet'; }
   log(`${nm(w)} nyeri a párbajt, és elvesz ${nm(l)} nyersanyagából ${loot}`, 'good'); if (G.state === 'haboru') { gyp(w, 1, 'párbaj'); log(`Háborúban a párbajgyőzelem +1 GYP: ${nm(w)}`, 'good'); } wound(l, 'párbaj'); return w === a ? 1 : -1; }
 function duelTargets(p) { return G.players.filter(q => q !== p && q.pos === p.pos && !q.captive && !q.wounds); }
 function duel(a, b) { const xa = pdie(a), xb = pdie(b), ra = xa.d + a.wl, rb = xb.d + b.wl; // kockás késpárbaj, a naplóban is látszik (Dave, 2026-12-25)
-  log(`Késpárbaj: ${nm(a)} (kocka ${xa.d}${xa.t} + fegyver ${a.wl} = ${ra}) – ${nm(b)} (kocka ${xb.d}${xb.t} + fegyver ${b.wl} = ${rb}); döntetlennél a kihívó nyer`, 'bad'); if (ra >= rb) { wound(b, 'párbaj'); return true; } wound(a, 'párbaj'); return false; }
+  log(`Késpárbaj: ${nm(a)} (kocka ${xa.d}${xa.t} + fegyver ${a.wl} = ${ra}) – ${nm(b)} (kocka ${xb.d}${xb.t} + fegyver ${b.wl} = ${rb}); döntetlennél a kihívó nyer`, 'bad'); if (ra >= rb) { revenge(a, b); wound(b, 'párbaj'); return true; } revenge(b, a); wound(a, 'párbaj'); return false; }
 
 // ---------- akciók ----------
 function hereSpecs(p) { return p.specs.filter(s => !s.done && (s.side === 'X' || s.side === p.side) && (!s.def.loc || s.def.loc.includes(p.pos)) && s.def.ok(p)); }
@@ -421,6 +423,7 @@ function arrive(p, node, moved) {
       if (inGame('S')) { if (p.human && typeof window !== 'undefined') (p.pendingToks = p.pendingToks || []).push(t); else guessToken(p, t, aiGuessToken(CH[p.ch].nyom ? 2 : 1)); } else triggerToken(p, t); } } // mindenki tippel; nyomolvasó 2 típust mond (Dave, 2026-12-27)
     if (!G.simple) destGuesses(p, node); // célállomás-tippelés (Dave, 2026-12-27); egyszerűsített módban nincs
     if (p.dest === node) { p.dest = null; p.destOpen = false; } // célba ért: új cél jön
+    if (G.kal) kalArrive(p, node); // kaland (Dave, 2026-12-28)
     if (CH[p.ch].hidden) { p.tracks.push(node); if (p.tracks.length > 3) p.tracks.shift(); }
     // vérszövetség
     if (p.ch === 'W' && !p.bb) { const q = G.players.find(q => q !== p && q.pos === node && !(p.bbAsked || []).includes(q.id)); if (q && (q.ch === 'OS' || G.round >= 3)) { if (p.human || q.human) { p.pendingBB = q.id; (p.bbAsked = p.bbAsked || []).push(q.id); } else { p.bb = q.id; log(`Vérszövetség: Winnetou és ${nm(q)}`, 'good'); } } }
@@ -576,6 +579,7 @@ function targets(p) {
   if (p.ch === 'SH') G.players.filter(q => q !== p).forEach(q => add(q.pos, 0.8, 'mentor'));
   if (p.ch === 'M' && inGame('S')) G.tokens.forEach(t => add(t.node, 1.5, 'járőr'));
   if (CH[p.ch].peace && p.side === 'A') G.war.forEach(w => add(w.node, w.age >= 1 ? 2.5 : 1.2, 'béke-őr'));
+  if (G.kal) { const k = kalOf(p); if (k) { const s = kalStep(k); if (s && (p.wounds < 2 || s.tip === 'catch')) add(s.node, 7, 'kaland'); } else G.kal.filter(k => k.holder === null && !k.done).forEach(k => add(k.node, 3, 'kaland')); }
   if (p.hand.length < 3) INHABITED.forEach(l => add(l, 0.6, 'húzás'));
   return T;
 }
@@ -626,6 +630,8 @@ function takeTurn(p) {
   if (p.ch === 'OS') { const q = G.players.find(q => q !== p && q.pos === p.pos); if (q) { log(`${nm(p)} Vasököl: ${nm(q)}`); if (q.ch === 'SH' && hasSpec(q, 'Kotel')) complete(q, 'Kotel'); else if (q.hand.length && p.hand.length < 5) { addHand(p, q.hand.splice(Math.floor(rnd() * q.hand.length), 1)[0]); log(`${nm(p)} elvesz 1 lapot ${nm(q)} kezéből`); } else wound(q, 'Vasököl'); p.st.ability++; } }
   let guard = 0;
   while (acts > 0 && guard++ < 6) {
+    { const f = kalFree(p); if (f) kalTake(p, f); }
+    { const x = kalHere(p); if (x && (p.wounds < 2 || x.s.tip === 'catch')) { kalTry(p, kalAiW(p, x.s)); acts--; continue; } }
     if (tryComplete(p)) { acts--; continue; }
     if (tryMission(p)) { acts--; continue; }
     if (sellEquip(p)) { acts--; continue; }
@@ -676,12 +682,17 @@ const STORY = [ // könyvhű eseménypakli (lore-kutatás 2026-12-27, Dave válo
   g => { G.fogoly = 'kanyon'; trust('helldorf', -1); },
   g => { if (G.state === 'haboru') G.fortAttack = true; else trust('fort', -1); },
   g => { trust('helldorf', 1); if (G.state !== 'haboru') trust('apacs', 1); },
-  g => trust('kiowa', G.state === 'haboru' ? 1 : 2),
+  g => { if (G.tanguaTerd) { trust('kiowa', G.state === 'haboru' ? 2 : 3); G.players.filter(p => p.pos === 'kiowa').forEach(p => gyp(p, 1, 'Pida')); log('Pida emlékszik az apja térdére, és mégis a békét választja: Kiowák +3 (háborúban +2), aki a Kiowa faluban áll, +1 GYP', 'good'); } else trust('kiowa', G.state === 'haboru' ? 1 : 2); }, // lánc: Tangua térde → Pida szava (Dave, 2026-12-28)
   g => { if (G.fogoly) { G.fogoly = null; trust('helldorf', 1); log('A foglyokat kicserélik, hazatérnek'); } trust('kiowa', 1); },
   g => { if (G.state === 'haboru') return; if (G.war.length) { const i = G.war.findIndex(w => w.age >= 1); const w = G.war.splice(i >= 0 ? i : 0, 1)[0]; log(`Örök béke: a háborús ok lekerül (${NAME[w.node]})`, 'good'); } trust('komancs', 1); },
   g => { if (G.state === 'haboru') return; trust('fort', 1); trust('apacs', 1); },
   g => { const n = railLine().length; layRail(null); const L = railLine(); trust('helldorf', 1); if (L.length > n && ZONE[L[L.length - 1]] !== 'I') trust('apacs', -1); },
-  g => { G.players.filter(p => p.pos === 'vadasz').forEach(p => wound(p, 'préritűz')); G.bandits = G.bandits.filter(b => b.node !== 'vadasz'); if (G.legend && G.legend.node === 'vadasz') { const to = ADJ.vadasz[0].to; G.legend.node = to; log(`A préritűz elől a legendás állat ide menekül: ${NAME[to]}`); } }];
+  g => { G.players.filter(p => p.pos === 'vadasz').forEach(p => wound(p, 'préritűz')); G.bandits = G.bandits.filter(b => b.node !== 'vadasz'); if (G.legend && G.legend.node === 'vadasz') { const to = ADJ.vadasz[0].to; G.legend.node = to; log(`A préritűz elől a legendás állat ide menekül: ${NAME[to]}`); } },
+  // láncok és kalandok (Dave, 2026-12-28)
+  g => { addWarCause('nugget'); trust('apacs', -1); G.players.filter(p => p.pos === 'nugget').forEach(p => wound(p, 'les')); const s = inGame('S'); if (s) { gyp(s, 2, 'aranyút'); G.bosszu = true; log('Intschu-tschunát lelövik az aranyúton – Santer lövése volt. Santer +2 GYP. Bosszú: aki Santert párbajban legyőzi, +2 GYP (játékosonként egyszer)', 'bad'); } else { addBandit('nugget'); G.santerBanda = 'nugget'; log('Intschu-tschunát lelövik az aranyúton. A merénylők a Nugget-tsilnél rejtőznek: aki elkergeti őket, +2 GYP', 'bad'); } },
+  g => { addWarCause('kiowa'); trust('kiowa', -1); G.tanguaTerd = true; },
+  g => kalNew('ezusto'),
+  g => kalNew('castle')];
 const TOKNAME = { rabLap: 'Rablás (lap)', rabNy: 'Rablás (nyersanyag)', csapda: 'Csapda (seb)', meg: 'Megvesztegetés (lapdobás)', emb: 'Emberrablás (elhurcolják a Kiowa faluba)' };
 // Játék végi bónusz a végső állapot szerint (Dave, 2026-12-21; a nem megadott karaktereké Claude javaslata)
 const END_BONUS = { W: { beke: 2 }, N: { beke: 2 }, K: { beke: 2 }, M: { beke: 1, haboru: 1 }, OS: { beke: 1, tuz: 1 }, SH: { tuz: 1, haboru: 1 }, S: { tuz: 1, haboru: 2 }, T: { haboru: 2 } };
@@ -689,12 +700,43 @@ const STATE_NEV = { beke: 'béke', haboru: 'háború', tuz: 'tűzszünet' };
 function endBonus() { G.players.forEach(p => { if (p.ch === 'S' && hasSpec(p, 'SzerzA')) { const n = railEndPts(); if (n) { const s = p.specs.find(s => s.id === 'SzerzA'); s.done = true; gyp(p, n, 'speciális'); p.st.specDone.push('SzerzA'); log(`${nm(p)} – Szerződés ellenére: a Vasparipa ${railLine().includes('apacs') ? 'az Apacs puebloig' : ZONE[railLine()[railLine().length - 1]] === 'I' ? 'indián földig' : 'a határvidékig'} jutott, +${n} GYP`, 'good'); } } });
   G.players.forEach(p => { const b = (END_BONUS[p.ch] || {})[G.state]; if (b) { gyp(p, b, 'végső állapot'); log(`${nm(p)}: +${b} GYP, mert ${STATE_NEV[G.state]} van a játék végén`, 'good'); } }); }
 // Eseménypakli összeállítása kategóriánként, játékosszám szerint (Dave, 2026-12-27: A megoldás) – az arányok nem változnak
-const STORY_CAT = ['L', 'L', 'L', 'L', 'L', 'H', 'H', 'H', 'H', 'H', 'H', 'B', 'B', 'B', 'B', 'F', 'O', 'K', 'K', 'K', 'K', 'K', 'E', 'E'];
-const STORY_MIX = { small: { L: 5, H: 6, B: 4, F: 1, O: 1, K: 5, E: 2 }, big: { L: 4, H: 5, B: 3, F: 1, O: 1, K: 4, E: 2 } }; // 2–3 fő: 24 lap; 4–6 fő: 20 lap
-function buildStory(n) { const mix = STORY_MIX[n <= 3 ? 'small' : 'big'], out = [];
-  Object.keys(mix).forEach(c => out.push(...shuffle(STORY_CAT.map((x, i) => x === c ? i : -1).filter(i => i >= 0)).slice(0, mix[c])));
+const STORY_CAT = ['L', 'L', 'L', 'L', 'L', 'H', 'H', 'H', 'H', 'H', 'H', 'B', 'B', 'B', 'B', 'F', 'O', 'K', 'K', 'K', 'K', 'K', 'E', 'E', 'H', 'H', 'A', 'A'];
+const STORY_MIX = { small: { L: 5, H: 6, B: 4, F: 1, O: 1, K: 5, E: 2, A: 2 }, big: { L: 4, H: 5, B: 3, F: 1, O: 1, K: 4, E: 2, A: 2 } }; // A = kaland (a kalandok kikapcsolásával 0) // 2–3 fő: 24 lap; 4–6 fő: 20 lap
+function buildStory(n, kal) { const mix = STORY_MIX[n <= 3 ? 'small' : 'big'], out = [];
+  Object.keys(mix).forEach(c => out.push(...shuffle(STORY_CAT.map((x, i) => x === c && (kal !== false || i < 24) ? i : -1).filter(i => i >= 0)).slice(0, mix[c])));
   return shuffle(out); }
-const STORY_NEV = ['Öreg Efraim', 'A Dogfish fekete párduca', 'A sasfészek sasa', 'Fehér bölény', 'A vén bölénybika', 'Apacs lovak tűzvízért', 'Fekete Sas, a hírvivő', 'Felégetett farm – hamis nyomok', 'A főnök fia', 'Ogellallák az Echo-Cannonnál', 'Csapda a félszigeten', 'Railtroublerek', 'A cölöptologatók', 'A Finders-banda', 'Trampok – a vörös Cornel', 'Elhurcolt telepesek', 'Támadás a fort ellen', 'Ave Maria Helldorfban', 'Pida szava', 'Fogolyért fogoly', 'Örök béke a tónál', 'Békekonferencia a fortban', 'Földmérők az apacs földön', 'Préritűz'];
+const STORY_NEV = ['Öreg Efraim', 'A Dogfish fekete párduca', 'A sasfészek sasa', 'Fehér bölény', 'A vén bölénybika', 'Apacs lovak tűzvízért', 'Fekete Sas, a hírvivő', 'Felégetett farm – hamis nyomok', 'A főnök fia', 'Ogellallák az Echo-Cannonnál', 'Csapda a félszigeten', 'Railtroublerek', 'A cölöptologatók', 'A kukluxosok', 'Trampok – a vörös Cornel', 'Elhurcolt telepesek', 'Támadás a fort ellen', 'Ave Maria Helldorfban', 'Pida szava', 'Fogolyért fogoly', 'Örök béke a tónál', 'Békekonferencia a fortban', 'Földmérők az apacs földön', 'Préritűz', 'Les az aranyúton', 'Tangua térde', 'Az Engel-ház lángjai', 'Lord Castlepool lepkéi'];
+const STORY_NO = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 18, 19, 22, 20, 25, 26, 29, 30, 31, 32, 33, 39, 41, 14, 15, 45, 52]; // naplószám a naplócsomag szerint (1–44 eseménylap, 45–56 kalandok)
+// ---------- Kalandok és láncok (Dave, 2026-12-28): a kalandot az veszi magához, aki elsőként a kezdőmezőre ér, és lépésenként végigviszi ----------
+const KAL = {
+  ezusto: { nev: 'Az Ezüst-tó kincse', start: 'ranch', nap0: 45, napT: 46, forras: 'Az Ezüst-tó kincse (könyv és film)', steps: [
+    { node: 'helldorf', nev: 'A vörös Cornel bandája', tip: 'fight', t: 6, nap: 47, g: 2, desc: 'Helldorfban harc a bandával: kocka + fegyver ≥ 6. Siker: +2 GYP, Helldorf +1. Kudarc: seb, később újra próbálhatod.', ok: p => trust('helldorf', 1, p) },
+    { node: 'komancs', nev: 'A lemészárolt tábor', tip: 'gentle', t: 5, max: 7, napA: 48, nap: 49, napF: 50, g: 2, desc: 'A Komancs faluban a harcosok téged hisznek a gyilkosnak. Védd meg magad úgy, hogy senkit ne ölj meg: kocka (fegyverrel vagy anélkül) 5–7. Siker: +2 GYP, a háborús ok lekerül, Komancsok +1. Kevesebb: seb, újra próbálhatod. Több: túl erősen vágtál vissza – −1 GYP, Komancsok −1, a kaland elveszett.',
+      act: p => addWarCause('komancs'), ok: p => { const i = G.war.findIndex(w => w.node === 'komancs'); if (i >= 0) G.war.splice(i, 1); trust('komancs', 1, p); }, fail: p => { gyp(p, -1, 'kaland'); trust('komancs', -1, p); } },
+    { node: 'kanyon', nev: 'Az Ezüst-tó', tip: 'none', nap: 51, g: 3, desc: 'Érj a Kanyonba (az Ezüst-tóhoz): +3 GYP, +2 arany.', ok: p => { p.ar += 2; } }] },
+  castle: { nev: 'Lord Castlepool lepkéi', start: 'echo', nap0: 52, napT: 53, forras: 'filmek: Az Ezüst-tó kincse, Winnetou 2.', steps: [
+    { node: 'tisztas', nev: 'Kíséret a tisztásig', tip: 'none', nap: 54, g: 1, desc: 'Kísérd el a lordot a Tanácskozás tisztására: +1 GYP.' },
+    { node: 'tisztas', nev: 'A ritka lepke', tip: 'catch', t: 4, nap: 55, g: 0, desc: 'Kapd el a lepkét: kocka ≥ 4 (a fegyver nem számít). Ha nem sikerül, újra próbálhatod.' },
+    { node: 'tisztas', nev: 'A medve', tip: 'fight', t: 6, nap: 56, g: 3, desc: 'Medve támad rátok: kocka + fegyver ≥ 6. Siker: +3 GYP, a lord 3 aranyat ad. Kudarc: seb, újra próbálhatod.', ok: p => { p.ar += 3; } }] } };
+function kalNew(id) { if (!G.kal) G.kal = []; if (G.kal.some(k => k.id === id)) return; G.kal.push({ id, node: KAL[id].start, holder: null, step: 0, done: false }); log(`Kaland: ${KAL[id].nev} – ${NAME[KAL[id].start]}. Aki elsőként odaér, magához veszi (napló ${KAL[id].nap0}).`, 'ev'); }
+function kalOf(p) { return (G.kal || []).find(k => k.holder === p.id && !k.done); }
+function kalStep(k) { return KAL[k.id].steps[k.step]; }
+function kalFree(p) { return kalOf(p) ? null : (G.kal || []).find(k => k.holder === null && !k.done && k.node === p.pos); }
+function kalTake(p, k) { k.holder = p.id; k.step = 0; log(`${nm(p)} magához veszi a kalandot: ${KAL[k.id].nev} (napló ${KAL[k.id].napT})`, 'good'); kalActivate(p, k); }
+function kalActivate(p, k) { const s = kalStep(k); if (!s) { k.done = true; log(`${nm(p)} végigvitte a kalandot: ${KAL[k.id].nev}`, 'good'); return; }
+  k.node = s.node; if (s.napA) log(`${KAL[k.id].nev}: ${s.nev} (napló ${s.napA})`, 'ev'); if (s.act) s.act(p); if (s.tip === 'none' && p.pos === s.node) kalSucceed(p, k); }
+function kalSucceed(p, k) { const s = kalStep(k); if (s.g) gyp(p, s.g, 'kaland'); if (s.ok) s.ok(p); p.st.kal = (p.st.kal || 0) + 1;
+  log(`${nm(p)} – ${KAL[k.id].nev}: ${s.nev} sikerült${s.g ? ` (+${s.g} GYP)` : ''} – napló ${s.nap}`, 'good'); k.step++; kalActivate(p, k); }
+function kalArrive(p, node) { const f = kalFree(p); if (f) { kalTake(p, f); return; } const k = kalOf(p); if (k) { const s = kalStep(k); if (s && s.tip === 'none' && s.node === node) kalSucceed(p, k); } }
+function kalHere(p) { const k = kalOf(p); if (!k) return null; const s = kalStep(k); return s && s.tip !== 'none' && s.node === p.pos ? { k, s } : null; }
+function kalTry(p, useW) { const x = kalHere(p); if (!x) return null; const { k, s } = x;
+  if (s.tip === 'catch') { const d = d6(); log(`${s.nev}: kocka ${d} (${s.t}+ kell)`); if (d >= s.t) { kalSucceed(p, k); return 'ok'; } log(`${s.nev}: most nem sikerült, újra próbálhatod`); return 'low'; }
+  const D = pdie(p), b = s.tip === 'gentle' && !useW ? 0 : p.wl, tot = D.d + b;
+  if (s.tip === 'fight') { log(`${s.nev}: kocka ${D.d}${D.t} + fegyver ${b} = ${tot} (≥ ${s.t} kell)`); if (tot >= s.t) { kalSucceed(p, k); return 'ok'; } wound(p, s.nev); return 'low'; }
+  log(`${s.nev}: kocka ${D.d}${D.t}${b ? ' + fegyver ' + b : ' (fegyver nélkül)'} = ${tot} (${s.t}–${s.max} kell)`);
+  if (tot < s.t) { wound(p, s.nev); return 'low'; } if (tot <= s.max) { kalSucceed(p, k); return 'ok'; }
+  k.done = true; k.lost = true; if (s.fail) s.fail(p); log(`${nm(p)} – ${KAL[k.id].nev}: túl erősen vágott vissza (napló ${s.napF}). −1 GYP, a kaland elveszett.`, 'bad'); return 'over'; }
+function kalAiW(p, s) { if (s.tip !== 'gentle') return true; const sc = b => { let ok = 0, ov = 0; for (let d = 1; d <= 6; d++) { const t = d + b; if (t >= s.t && t <= s.max) ok++; else if (t > s.max) ov++; } return ok - 1.5 * ov; }; return sc(p.wl) > sc(0); }
 function setLegend(n, node) { G.legend = { n, node }; } // marad, amíg el nem ejtik vagy új legendás esemény át nem rakja
 
 // ---------- játék ----------
@@ -712,7 +754,7 @@ function playGame(chars, seed, verbose) {
   SEED = seed;
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 }, mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [],
     taught: {}, deck: baseDeck(), discard: [], row: [], story: buildStory(chars.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose, cannonSold: false,
-    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [] };
+    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [] };
   chars.forEach((c, i) => G.players.push(newPlayer(c, i)));
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel kerül a térképre (Dave, 2026-12-27)
   for (let i = 0; i < 6; i++) G.row.push(drawCard());

@@ -113,12 +113,16 @@ const STORY_DESC = ['Öreg Efraim, a legendás grizzly a Vadászterületen. Amí
   'Foglyok a Kanyonban. Helldorf −1.',
   'Háborúban a fortot ostromolják; különben Fort Union −1.',
   'Helldorf +1, Apacsok +1 (háborúban csak Helldorf +1).',
-  'Kiowák +2 (háborúban +1).',
+  'Kiowák +2 (háborúban +1). Ha korábban jött a Tangua térde: Kiowák +3 (háborúban +2), és aki a Kiowa faluban áll, +1 GYP.',
   'Ha vannak foglyok, kicserélik őket: lekerülnek, Helldorf +1. Mindenképp: Kiowák +1.',
   'Tűzszünetben vagy békében: 1 háborús ok lekerül (előbb a piros), Komancsok +1. Háborúban nincs hatás.',
   'Tűzszünetben vagy békében: Fort Union +1, Apacsok +1. Háborúban nincs hatás.',
   '+1 sínszakasz, Helldorf +1, Apacsok −1 (ha a sín indián földre ér, csak egyszer).',
-  'Aki a Vadászterületen áll, megsebesül. Az ott álló banditák elmenekülnek, a legendás állat a szomszéd mezőre fut.'];
+  'Aki a Vadászterületen áll, megsebesül. Az ott álló banditák elmenekülnek, a legendás állat a szomszéd mezőre fut.',
+  'Háborús ok a Nugget-tsilnél, Apacsok −1, aki ott áll, megsebesül. Intschu-tschunát lelövik. Ha Santer játékban van: Santer +2 GYP, és a játék végéig aki Santert párbajban legyőzi, +2 GYP (játékosonként egyszer). Ha nincs: banditák a Nugget-tsilnél, aki elkergeti őket, +2 GYP.',
+  'Háborús ok a Kiowa faluban, Kiowák −1. Ha később jön a Pida szava, erősebb lesz.',
+  'KALAND a Ranchon. Aki elsőként odaér, magához veszi és végigviszi: 1) Helldorf – a vörös Cornel bandája; 2) Komancs falu – a lemészárolt tábor (védd meg magad ölés nélkül); 3) Kanyon – az Ezüst-tó.',
+  'KALAND az Echo-Cannonnál. Aki elsőként odaér, elkíséri Lord Castlepoolt: 1) a Tanácskozás tisztására; 2) ott elkapni a ritka lepkét; 3) legyőzni a rájuk támadó medvét.'];
 const STORY_HANG = ['A patak menti bozótban letört ágak, a fák kérgén magasan karomnyomok. Ez a medve nem fél az embertől.',
   'Egy vándorállatsereglet ketrecét üresen találták. Ami kiszabadult, nem a prérin nőtt fel.',
   'A szikla csúcsán ül a fészek. Aki sastollat akar, szembe kell néznie a gazdájával.',
@@ -132,7 +136,7 @@ const STORY_HANG = ['A patak menti bozótban letört ágak, a fák kérgén maga
   'A földnyelven halk békakuruttyolás hallatszik. Aki ismeri ezt a jelet, tudja, hogy nem béka kuruttyol.',
   'A töltésen kiforgatott sínek, a kocsik oldalukon fekszenek, és még égnek.',
   'A cölöpök a sivatagba mutatnak. Aki követi őket, nem ér célba.',
-  'A ranchon idegen lovasok pihennek. Udvariasak, és mindig tudni akarják, mikor indul a következő szekér.',
+  'Éjjel csuklyás lovasok gyűlnek a farm körül. Nem rablónak mondják magukat, hanem bírónak.',
   'Rongyos, felfegyverzett csavargók húzódnak a város felé. A vezérük haja vörös.',
   'Helldorf kápolnája üszkös gerendahalom. A nyomok elhalványulnak, mintha a lovak nem is értek volna földet.',
   'A palánk mögül látszik a dombon gyülekező lovasok sora. Van-e elég lőpor?',
@@ -142,4 +146,8 @@ const STORY_HANG = ['A patak menti bozótban letört ágak, a fák kérgén maga
   'A tó partján egymás mellett ülnek azok, akik tegnap még egymásra lőttek.',
   'A fort kapuja nyitva, a zászló alatt főnökök és tisztek ülnek egy asztalnál.',
   'Teodolit, mérőlánc, cövekek a fűben. A mérnökök szerint ez vonal, az apacsok szerint határ.',
-  'A száraz fű egyetlen szikrától lángra kap, és a szél a vonat felé hajtja.'];
+  'A száraz fű egyetlen szikrától lángra kap, és a szél a vonat felé hajtja.',
+  'Az ösvény mentén puskacső villan a sziklák között. Az apacs főnök és a lánya azt hiszi, egyedül van a hegyen.',
+  'A kiowa főnök a sértéseivel maga hívta ki a párbajt. Felállni már csak segítséggel tud, de a gyűlölete fel sem ült.',
+  'Éjjel lángokban áll egy tanya. Egy fiú a bokrok közül nézi, ahogy egy vörös hajú ember egy térképpel a kezében ellovagol.',
+  'A vonatról kockás ruhás angol úr száll le, lepkehálóval és esernyővel. Fogalma sincs, hol van.'];

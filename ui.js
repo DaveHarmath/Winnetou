@@ -42,8 +42,8 @@ async function startGame(lob) {
   const order = shuffle([me, ...ais]);
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
     mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
-    story: buildStory(order.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
-    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], showHidden: $('sh').checked, simple: $('simple').checked, lastEvent: null };
+    story: buildStory(order.length, $('kal').checked), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: $('simple').checked, lastEvent: null };
   const humans = [me, ...ais.filter((c, i) => hum[i])];
   order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
@@ -166,7 +166,7 @@ function ser() { registry(); G._seed = SEED; G._wa = WAR_AGE;
     if (v && typeof v === 'object' && typeof v.n === 'string' && (v.k === 'm' || v.k === 'e')) return { _c: cardKey(v) };
     if (v && typeof v === 'object' && typeof v.nev === 'string' && typeof v.ok === 'function') return { _sp: v.id }; return v; }); }
 function deser(s) { registry(); const g = JSON.parse(s, (k, v) => { if (v && typeof v === 'object') { if (v._set) return new Set(v._set); if (v._c) return REG[v._c]; if (v._sp) return SPM[v._sp]; } return v; });
-  if (!g.bandits) g.bandits = g.bandit ? [g.bandit] : []; g.story = (g.story || []).filter(i => i < STORY.length); g.cur = g.players[g.turnIdx || 0]; return g; }
+  if (!g.bandits) g.bandits = g.bandit ? [g.bandit] : []; g.kal = g.kal || []; g.story = (g.story || []).filter(i => i < STORY.length); g.cur = g.players[g.turnIdx || 0]; return g; }
 function adopt(st) { G = deser(st); SEED = G._seed; WAR_AGE = G._wa || 3; }
 async function mpConnect(code) { const db = await getMpDb(); if (!db) throw new Error('nodb');
   MP = { code, ver: 0, owners: {}, notes: [], unsub: [], wake: null, finalShown: false, masSeen: '' };
@@ -239,7 +239,7 @@ function endRound() {
   if (G.war.length && (sum() <= -4 || (G.state !== 'beke' && G.war.some(w => w.age >= 1))) && G.state !== 'haboru') startWar(); // piros háborús ok vagy feszültség ≤ −4 (Dave, 2026-12-27)
     if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
   const sid = G.story.shift();
-  if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: sid + 1, r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
+  if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: STORY_NO[sid], r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
   G.discard.push(G.row.shift()); G.row.push(drawCard());
   // a gyógynövény nem nő vissza (Dave, 2026-12-27)
 }
@@ -481,6 +481,8 @@ async function doHuman(p, a) {
   if (a.type === 'fire') { if (!p.fire) return; p.fire = false; H.acts++; log(`${nm(p)} tábortüzet rak: +1 akció`, 'good'); return; }
   if (a.type === 'duel') { const q = G.players.find(q => q.id == a.v); if (!q || q.pos !== p.pos) return; H.acts--; challenge(p, q); return; }
   if (a.type === 'attack') { if (!canAttack(p)) return; H.acts--; const c = p.pos; const r = await playBattle(`Támadás – ${CNAME[c]}`, esc(nm(p)) + ' harcosai', 2 + p.wl, `${CNAME[c]} védői`, G.mil[c], p.cannon, `Győzelem: +${ATTACK_GYP(c)} GYP. A közösség bizalma mindenképp −1. Vereség: seb.`, p, true); if (!r) { H.acts++; return; } attackComm(p, r); return; }
+  if (a.type === 'kaltake') { const f = kalFree(p); if (f) kalTake(p, f); return; }
+  if (a.type === 'kal') { const x = kalHere(p); if (!x) return; H.acts--; const n0 = G.log.length; kalTry(p, a.v === '1'); await ask(x.s.nev, G.log.slice(n0).map(l => `<p>${esc(l.s)}</p>`).join(''), [{ l: 'Tovább', v: 1 }]); return; }
   if (a.type === 'bandit') { if (!banditAt(p.pos)) return; H.acts--; const r = await playBattle('Banditák elkergetése', esc(nm(p)) + ' emberei', 2 + p.wl, 'Banditák', 3, p.cannon, undefined, p, true); if (!r) { H.acts++; return; } chaseBandit(p, r); return; }
 }
 function canPeace(p) { return pipeHolder(p) && G.state !== 'beke' && sum() >= 8 && positives() >= 3 && !(p.ch === 'T' && p.side === 'A') && p.ch !== 'S'; }
@@ -568,6 +570,9 @@ function render() {
     if (canPeace(p)) h += `<button class="main" data-a="peace">Békepipa elszívása – BÉKE (1 akció)</button>`;
     if (canUnwar(p)) h += `<button data-a="unwar">Háborús ok levétele (1 akció)</button>`;
     if (p.ch === 'OS' && !H.used.vasokol && G.players.some(q => q !== p && q.pos === p.pos)) h += `<button data-a="vasokol">Vasököl (ingyenes, körönként 1×: 1 lapot elveszel vagy sebzel)</button>`;
+    { const f = kalFree(p); if (f) h += `<button class="main" data-a="kaltake">Kaland felvétele (ingyenes: ${esc(KAL[f.id].nev)})</button>`; }
+    { const x = kalHere(p); if (x) { if (x.s.tip === 'gentle') h += `<button class="main" data-a="kal" data-v="0">Védekezés puszta kézzel (1 akció; kocka, ${x.s.t}–${x.s.max} kell)</button><button class="main" data-a="kal" data-v="1">Védekezés fegyverrel (1 akció; kocka + ${p.wl}, ${x.s.t}–${x.s.max} kell)</button>`;
+      else h += `<button class="main" data-a="kal">${esc(x.s.nev)} (kaland, 1 akció; ${x.s.tip === 'catch' ? `kocka ≥ ${x.s.t}` : `kocka + fegyver ≥ ${x.s.t}`})</button>`; } }
     if (banditAt(p.pos)) h += `<button data-a="bandit">Banditák elkergetése (1 akció, harc; siker: +1 GYP, Helldorf +1; kudarc: seb)</button>`;
     duelTargets(p).forEach(q => { h += `<button data-a="duel" data-v="${q.id}">Párbaj: ${esc(nm(q))} (1 akció; kocka + fegyver, ${p.wl} vs ${q.wl}${hasLegendW(p) || hasLegendW(q) ? `; legendás fegyverrel 2 kocka: ${[hasLegendW(p) ? "te" : "", hasLegendW(q) ? "ő" : ""].filter(Boolean).join(" és ")}` : ""}${G.state === "haboru" ? "; háborúban a győztes +1 GYP" : ""}; a győztes elvesz 1 nyersanyagot – nála most ${q.ar} arany, ${q.pr} prém –, a vesztes sebet kap)</button>`; });
     if (canAttack(p)) h += `<button data-a="attack">Támadás: ${CNAME[p.pos]} (1 akció; kocka + ${p.wl}${p.cannon ? ' + 1 ágyú' : ''} ≥ ${attackTarget(p.pos)}; győzelem: +${ATTACK_GYP(p.pos)} GYP; bizalom −1)</button>`;
@@ -586,7 +591,7 @@ function render() {
       <div class="big">${me.gyp} GYP</div>
       <div class="res"><span>Arany ${me.ar}</span><span>Prém ${me.pr}</span>${me.tollFree ? '<span>Vámmentes (kiowa)</span>' : ''}<span>Fegyver ${me.wl}. szint</span><span>Bányász ${me.ml || 1}. szint</span><span>Seb ${me.wounds}/3</span><span>Trófea ${me.trophies || 0}/3</span><span>Tábortűz: ${me.fire ? '🔥 ég' : 'kialudt'}</span><span>Kéz ${me.hand.length}/5</span>${me.horse ? '<span>Ló</span>' : ''}${me.armor ? '<span>Vadászruha</span>' : ''}${me.cannon ? '<span>Ágyú</span>' : ''}${me.ch === 'N' ? `<span>Gyógynövény ${me.herbs}</span>` : ''}${me.ch === 'T' ? `<span>Haditoll ${me.tolls}/3${tollReady(me) ? ' – lerakhatsz háborús okot!' : me.tolls >= 3 ? ' – kell: negatív feszültség' : ''} · uszítás ${me.uszitas || 0}</span>` : ''}${me.ch === 'W' ? `<span>Tárgyalás ${me.targyalas || 0}/8 · token ${3 - G.talk.length}/3</span>` : ''}${me.ch === 'K' ? `<span>Tanítás ${me.teach}/5</span>` : ''}${me.ch === 'S' ? `<span>Jelölő ${me.tokPool.length}</span>` : ''}${me.mapHalf ? `<span>Térképfél ${me.mapHalf}</span>` : ''}</div>
       <div class="cards charwide" style="margin:8px 0;grid-template-columns:1fr">${charCard(me)}</div>
-      <h3>Speciális küldetések</h3>${sp}${otherSpecs(me)}${done ? `<p class="note">Teljesítve: ${esc(done)}</p>` : ''}`;
+      ${kalBox(me)}<h3>Speciális küldetések</h3>${sp}${otherSpecs(me)}${done ? `<p class="note">Teljesítve: ${esc(done)}</p>` : ''}`;
   }
   // nyílt sor és kéz
   const draw = myTurn && canDraw(me);
@@ -618,7 +623,7 @@ function render() {
   drawLog(); layoutTable(); fitCards(); checkToasts();
 }
 // ---------- akciógombok: csak a név, a magyarázat a ? mögött (Dave, 2026-12-27) ----------
-const ACT_HELP = { move: 'Utazás a kiemelt mezőre. A mezők alatt látszik, hány akcióba kerül.', stay: 'A mezőn maradsz és dolgozol: vadászat, bányászat, ranch-munka – vagy szembeszállsz az itt lévő legendás állattal.',
+const ACT_HELP = { kal: 'A kalandod következő lépése ezen a mezőn.', kaltake: 'Magadhoz veszed az itt várakozó kalandot, és lépésenként végigviszed. Egyszerre egy kalandod lehet.', move: 'Utazás a kiemelt mezőre. A mezők alatt látszik, hány akcióba kerül.', stay: 'A mezőn maradsz és dolgozol: vadászat, bányászat, ranch-munka – vagy szembeszállsz az itt lévő legendás állattal.',
   fire: 'A tábortűz egyszer +1 akciót ad. Háború kitörésekor és békekötéskor mindenkié újra ég.', blind: 'Lakott helyen 2 lapot húzol a húzópakliból (a nyílt sorból 1 lapot is elvehetsz helyette).',
   spec: 'Teljesíted ezt a speciális küldetésedet, és megkapod a pontját.', ab: 'A karaktered saját képessége.', peace: 'Elszívod a békepipát: BÉKE lesz. Feltétel: a bizalmak összege legalább +8.',
   unwar: 'Leveszed a mezőn lévő háborús okot, mielőtt kitörne miatta a háború.', vasokol: 'Old Shatterhand ingyenes képessége körönként egyszer: egy itt álló játékostól elveszel 1 lapot, vagy megsebzed.',
@@ -718,6 +723,7 @@ function drawMap(me, myTurn) {
     if (G.talk.includes(n)) mk.push(['#2b7bb9', 'T', 'Tárgyalás-token: a következő bizalomvesztésből 1-et felfog; Tangua rajtaütésének célpontja']);
     if (n === 'vadasz' && G.huntedVadasz) mk.push(['#8a6a44', 'V', 'Vita a zsákmányon (Klekih-petra KA3)']);
     if (G.fogoly === n) mk.push(['#8a5a2b', 'F', 'Foglyok']);
+    (G.kal || []).filter(k => !k.done && k.node === n).forEach(k => { const h0 = k.holder === null ? null : G.players[k.holder], s = kalStep(k); mk.push(['#7a3fa0', 'K', h0 ? `Kaland: ${KAL[k.id].nev} – ${s.nev} (${CH[h0.ch].nev} viszi). ${s.desc}` : `Kaland: ${KAL[k.id].nev} – aki elsőként ideér, magához veszi`]); });
     mk.forEach(([c, t, title, badge], i) => { const mx = x - (mk.length - 1) * 13 + i * 26, my = y - (com ? 50 : 44);
       s += `<g><title>${esc(title)}</title><circle cx="${mx}" cy="${my}" r="12" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(t)}</text>${badge ? `<text x="${mx + 10}" y="${my + 14}" text-anchor="middle" font-size="12" font-weight="800" fill="#1f5e2c" stroke="#fff" stroke-width="3" paint-order="stroke">${badge}</text>` : ''}</g>`; });
   });
@@ -745,5 +751,7 @@ function drawMap(me, myTurn) {
 }
 $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 
+function kalBox(p) { const k = kalOf(p); if (!k) return ''; const K = KAL[k.id];
+  return `<h3>Kaland: ${esc(K.nev)}</h3><div class="note">${K.steps.map((s, i) => `<div style="${i === k.step ? 'font-weight:700' : i < k.step ? 'opacity:.55;text-decoration:line-through' : ''}">${i + 1}. ${esc(NAME[s.node])} – ${esc(s.nev)}${i === k.step ? ': ' + esc(s.desc) : ''}</div>`).join('')}<div style="margin-top:4px">Forrás: ${esc(K.forras)}</div></div>`; }
 fillSetup();
 }
