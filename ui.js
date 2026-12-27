@@ -68,9 +68,10 @@ async function startGame(lob) {
 $('start').addEventListener('click', () => startGame());
 // ---------- virtuális asztal: kamera (nagyítás / mozgatás), dokkok, fiók (Dave, 2026-12-27) ----------
 const CAM = { s: 0.5, x: 0, y: 0, init: false };
-function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || !view.clientWidth) return; const vw = view.clientWidth, vh = view.clientHeight - (parseFloat(getComputedStyle($('game')).getPropertyValue('--handh')) || 0);
+function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || !view.clientWidth) return; let vw = view.clientWidth; const vh = view.clientHeight - (parseFloat(getComputedStyle($('game')).getPropertyValue('--handh')) || 0);
   let el = what === 'map' ? document.querySelector('.w-map') : what === 'me' ? document.querySelector('.w-me') : W;
   const ox = what ? el.offsetLeft : 0, oy = what ? el.offsetTop : 0, ew = el.offsetWidth, eh = el.offsetHeight;
+  const vw0 = vw; vw = what && vw0 > 900 && !$('actdock').classList.contains('closed') ? vw0 - 410 : vw0;
   const s = Math.max(0.15, Math.min(2.5, what === 'map' ? Math.min(vw / ew, (vh - 56) / eh) * 0.97 : vw / ew * 0.98));
   CAM.s = s; CAM.x = (vw - ew * s) / 2 - ox * s; CAM.y = what === 'map' ? Math.max(56, 56 + (vh - 56 - eh * s) / 2) - oy * s : 56 - oy * s; camApply(); }
 function camApply() { const view = $('tablevp'), W = $('world'); if (!view) return; const vw = view.clientWidth, vh = view.clientHeight, ww = W.offsetWidth * CAM.s, wh = W.offsetHeight * CAM.s;
@@ -581,7 +582,7 @@ function render() {
     $('mine').innerHTML = `<h3>${esc(nm(me))} – ${SIDE[me.side]}</h3>
       <div class="big">${me.gyp} GYP</div>
       <div class="res"><span>Arany ${me.ar}</span><span>Prém ${me.pr}</span>${me.tollFree ? '<span>Vámmentes (kiowa)</span>' : ''}<span>Fegyver ${me.wl}. szint</span><span>Bányász ${me.ml || 1}. szint</span><span>Seb ${me.wounds}/3</span><span>Trófea ${me.trophies || 0}/3</span><span>Tábortűz: ${me.fire ? '🔥 ég' : 'kialudt'}</span><span>Kéz ${me.hand.length}/5</span>${me.horse ? '<span>Ló</span>' : ''}${me.armor ? '<span>Vadászruha</span>' : ''}${me.cannon ? '<span>Ágyú</span>' : ''}${me.ch === 'N' ? `<span>Gyógynövény ${me.herbs}</span>` : ''}${me.ch === 'T' ? `<span>Haditoll ${me.tolls}/3${tollReady(me) ? ' – lerakhatsz háborús okot!' : me.tolls >= 3 ? ' – kell: negatív feszültség' : ''} · uszítás ${me.uszitas || 0}</span>` : ''}${me.ch === 'W' ? `<span>Tárgyalás ${me.targyalas || 0}/8 · token ${3 - G.talk.length}/3</span>` : ''}${me.ch === 'K' ? `<span>Tanítás ${me.teach}/5</span>` : ''}${me.ch === 'S' ? `<span>Jelölő ${me.tokPool.length}</span>` : ''}${me.mapHalf ? `<span>Térképfél ${me.mapHalf}</span>` : ''}</div>
-      <div class="cards" style="margin:8px 0;grid-template-columns:1fr">${charCard(me)}</div>
+      <div class="cards charwide" style="margin:8px 0;grid-template-columns:1fr">${charCard(me)}</div>
       <h3>Speciális küldetések</h3>${sp}${otherSpecs(me)}${done ? `<p class="note">Teljesítve: ${esc(done)}</p>` : ''}`;
   }
   // nyílt sor és kéz
