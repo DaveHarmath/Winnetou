@@ -218,7 +218,7 @@ body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}b
 section{margin-top:12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 #modal.on{display:flex}
-#modal .card{max-width:560px;width:100%;max-height:85vh;overflow:auto}
+#modal .card{max-width:560px;width:100%;max-height:85vh;overflow:auto}#modal .card:has(#mb .cards){max-width:min(760px,96vw)}#mb .cards{grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:var(--cw);overflow-x:auto;padding-bottom:4px}
 #modal .opts{display:grid;gap:8px;margin-top:12px}
 #event{display:none}#event.on{display:block;border-left:5px solid var(--sky)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -262,7 +262,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zk</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zl</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
