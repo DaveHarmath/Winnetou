@@ -419,7 +419,7 @@ function arrive(p, node, moved) {
     if (p.ch === 'M') { const i = G.tokens.findIndex(t => t.node === node); if (i >= 0) { G.tokens.splice(i, 1); p.st.tokRemoved++; } }
     else if (p.ch !== 'S') { const i = G.tokens.findIndex(t => t.node === node); if (i >= 0 && !G.patrols.includes(node)) { const t = G.tokens.splice(i, 1)[0];
       if (inGame('S')) { if (p.human && typeof window !== 'undefined') (p.pendingToks = p.pendingToks || []).push(t); else guessToken(p, t, aiGuessToken(CH[p.ch].nyom ? 2 : 1)); } else triggerToken(p, t); } } // mindenki tippel; nyomolvasó 2 típust mond (Dave, 2026-12-27)
-    destGuesses(p, node); // célállomás-tippelés (Dave, 2026-12-27)
+    if (!G.simple) destGuesses(p, node); // célállomás-tippelés (Dave, 2026-12-27); egyszerűsített módban nincs
     if (p.dest === node) { p.dest = null; p.destOpen = false; } // célba ért: új cél jön
     if (CH[p.ch].hidden) { p.tracks.push(node); if (p.tracks.length > 3) p.tracks.shift(); }
     // vérszövetség
@@ -640,7 +640,7 @@ function takeTurn(p) {
     let t = null; const tl = targets(p);
     const stayGoal = p.goal && p.goal.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch'].includes(p.pos) && ['arany', 'prém', 'Hus', 'Henry', 'Liddy'].includes(p.goal.why); // a célba érve ott dolgozik, nem fordul vissza (ingázás javítása, 2026-12-25)
     if (p.goal && (p.goal.node !== p.pos || stayGoal) && p.goalAge < 4 && tl.some(x => x.node === p.goal.node && x.why === p.goal.why)) { t = p.goal; } else { t = chooseTarget(p); p.goal = t; p.goalAge = 0; }
-    t = setDestAI(p, t); // kötelező úticél
+    if (!G.simple) t = setDestAI(p, t); // kötelező úticél (egyszerűsített módban nincs)
     if (t && t.node !== p.pos && canRide(p)) { const b = railLine().filter(n => n !== p.pos).sort((x, y) => DIST[x][t.node] - DIST[y][t.node])[0]; if (b && DIST[b][t.node] + 1 < DIST[p.pos][t.node] && (b !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)) { if (b === 'kiowa' && p.ch !== 'T' && !p.f.refuge && !p.tollFree) { p.pr--; const tg = inGame('T'); if (tg) tg.pr++; } arrive(p, b, true); log(seen(p) ? `${nm(p)} a Vasparipával → ${NAME[b]}` : `${nm(p)} rejtetten mozog`); acts--; continue; } }
     if (t && t.node !== p.pos) { const used = moveToward(p, t.node, acts); if (used > 0) { acts -= used; continue; } if (used === -2 && canDraw(p)) { doDraw(p); acts--; continue; } }
     if (t && t.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch', 'tisztas'].includes(p.pos)) { locFunc(p, p.pos, true); acts--; continue; } // helyben maradás: funkció újra

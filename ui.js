@@ -43,7 +43,7 @@ async function startGame(lob) {
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
     mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
     story: buildStory(order.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
-    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], showHidden: $('sh').checked, lastEvent: null };
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], showHidden: $('sh').checked, simple: $('simple').checked, lastEvent: null };
   const humans = [me, ...ais.filter((c, i) => hum[i])];
   order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
@@ -270,7 +270,7 @@ async function humanTurn(p) {
   if (H.acts < 2) log(`${nm(p)} ebben a körben csak 1 akciót kap`, 'bad');
   await pendingAsks();
   await pickSpecs(p);
-  if (CH[p.ch].hidden && (!p.dest || p.destOpen)) await pickDest(p);
+  if (CH[p.ch].hidden && !G.simple && (!p.dest || p.destOpen)) await pickDest(p);
   if (p.ch === 'OS') await vasokol(p);
   while (H.acts > 0 && !over) {
     render(); const a = await nextAction(); if (a.type === 'quit') return; if (a.type === 'end') break;
@@ -303,7 +303,7 @@ $('mb').addEventListener('click', e => { const c = e.target.closest('[data-pick]
   c.classList.toggle('sel'); c.querySelector('.pickst').textContent = c.classList.contains('sel') ? '✔ Megtartom' : 'Kattints a kijelöléshez'; });
 async function showNotice() { if (!G.notice) return; const n = G.notice; G.notice = null; render(); await ask(n.t, `<p>${n.s}</p>`, [{ l: 'Tovább', v: 1 }]); }
 async function railAsks(p) { while (p.railAsk > 0 && railOptions().length) { p.railAsk--; const o = railOptions(); const to = o.length > 1 ? o[await ask('Vasparipa', 'Merre fektetitek a sínt?', o.map((n, i) => ({ l: NAME[n] + (ZONE[n] === 'I' ? ' (indián föld: Apacsok −1' + (n === 'apacs' ? ', háborús ok' : '') + ')' : ''), v: i })))] : o[0]; layRail(p, to, true); } p.railAsk = 0; }
-async function destAsks(p) {
+async function destAsks(p) { if (G.simple) { p.pendingDest = null; return; }
   while (p.pendingDest && p.pendingDest.length) { const q = G.players[p.pendingDest.shift()]; if (!q || !q.dest || q.destOpen) continue; render();
     const tr = CH[p.ch].nyom;
     const g = await ask('Nyomra léptél', `<p><b>${esc(nm(q))}</b> nyomára léptél (${NAME[p.pos]}). Tippeld meg, hová tart (titkos úticél).</p><p>Jó tipp: ${tr ? '2 lap' : '1 lap'}, és a célja lelepleződik.${tr ? ' Nyomolvasóként rossz tippre is húzol 1 lapot.' : ' Rossz tipp: semmi.'}</p><p class="note">Nyomai: ${q.tracks.map(n => NAME[n]).join(', ')}</p>`,
@@ -544,7 +544,7 @@ $('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addnote')
 function render() {
   if (!G) return; const me = human(); const myTurn = !!H && G.cur === me;
   $('chips').innerHTML = [`${G.round}. forduló (legfeljebb ${MAX_ROUNDS()})${G.round >= MAX_ROUNDS() - 1 ? ' – UTOLSÓ ELŐTTI vagy UTOLSÓ!' : ''}`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${G.rail}/6${railBlocked() ? ' (banditák zárják)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
-  $('tchips').innerHTML = $('chips').innerHTML; { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
+  $('tchips').innerHTML = $('chips').innerHTML + (G.simple ? '<span class="chip" title="Egyszerűsített szabályok: nincs titkos úticél és célállomás-tipp, a lábnyomok mutatják az irányt">Egyszerűsített szabályok</span>' : ''); { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
     $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${s >= 8 ? 'béke köthető' : s <= -4 ? 'háborús ok esetén háború!' : 'semleges'}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
   $('trust').innerHTML = COMM.map(c => `<div class="tr"><b><span>${CNAME[c]}${G.taught[c] ? ' ✦' : ''}</span><span>${G.trust[c] > 0 ? '+' : ''}${G.trust[c]}</span></b><div class="bar"><i style="left:${(G.trust[c] + 5) * 10}%"></i></div></div>`).join('');
@@ -723,6 +723,14 @@ function drawMap(me, myTurn) {
   });
   // lábnyomok és figurák
   G.players.forEach(p => { if (seen(p)) return; p.tracks.forEach((n, i) => { const [x, y] = POS[n]; const o = (p.id - 2) * 9;
+    if (G.simple) { // irányt mutató lábnyom: a cipő orra arra néz, amerre a karakter továbbment (Dave, 2026-12-27)
+      const nx = p.tracks[i + 1], pv = p.tracks[i - 1], A = nx ? [POS[n], POS[nx]] : pv ? [POS[pv], POS[n]] : null;
+      const deg = A ? Math.atan2(A[1][1] - A[0][1], A[1][0] - A[0][0]) * 180 / Math.PI : -90, c = COLOR[p.ch];
+      const shoe = (dx, dy) => `<g transform="translate(${dx},${dy})"><circle cx="-8" cy="0" r="4.5" fill="${c}" stroke="#F3E8CC" stroke-width="2"/><path d="M -3 -5 Q 6 -7 11 -3 Q 14 0 11 3 Q 6 7 -3 5 Z" fill="${c}" stroke="#F3E8CC" stroke-width="2"/></g>`;
+      s += `<g opacity=".95"><title>${esc(CH[p.ch].nev)} lábnyoma${nx ? ' – innen ide ment tovább: ' + NAME[nx] : ' – a legfrissebb nyom'}</title>
+        <g transform="translate(${x + 34 + o},${y + 12}) rotate(${deg.toFixed(1)}) scale(1.7)">${shoe(-6, -7)}${shoe(6, 7)}</g>
+        <circle cx="${x + 33 + o}" cy="${y + 45}" r="11" fill="${c}" stroke="#F3E8CC" stroke-width="${nx ? 2 : 3.5}"/><text x="${x + 33 + o}" y="${y + 49.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`;
+      return; }
     const fresh = false, op = 0.9; // a nyomok sorrendje nem látszik: a 3 nyom egyikén áll (Dave, 2026-12-27)
     s += `<g opacity="${op}"><title>${esc(CH[p.ch].nev)} lábnyoma (a 3 nyom egyikén áll)${p.destOpen ? ' – úticélja: ' + NAME[p.dest] : ''}</title>
       <ellipse cx="${x + 26 + o}" cy="${y + 20}" rx="8" ry="12" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="2.5"/><ellipse cx="${x + 39 + o}" cy="${y + 7}" rx="8" ry="12" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="2.5"/>
