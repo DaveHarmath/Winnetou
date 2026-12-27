@@ -121,7 +121,15 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 #players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
 #score{overflow-x:auto}
 /* ---------- virtuális asztal (Dave, 2026-12-27) ---------- */
-body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}body.ontable header h1{font-size:22px;margin:0}body.ontable header .chip{padding:2px 9px;font-size:13px}body.ontable #rbopen{padding:4px 10px!important}
+body.ontable{overflow:hidden}body.ontable header .chips{display:none}
+#tchips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#tchips .chip{background:var(--panel);color:var(--ink);border:2px solid var(--line);font-size:24px;font-weight:800;padding:8px 20px;box-shadow:0 8px 20px #0008}
+#tchips .chip.st-haboru{background:#b3261e;color:#fff;border-color:#fff}#tchips .chip.st-beke{background:#2e7d4f;color:#fff;border-color:#fff}
+#tbar button#drawopen{font-size:22px;padding:4px 10px}
+#prompt button{position:relative;padding-right:36px}
+.qm{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:50%;background:var(--sky);color:#fff;font-weight:800;font-size:13px;line-height:22px;text-align:center;cursor:help;font-style:normal;box-shadow:0 0 0 2px #fff6}
+.qm.inl{position:static;display:inline-block;transform:none;margin-left:6px;vertical-align:middle}
+#tip{position:fixed;z-index:200;display:none;max-width:320px;background:#2a1f14;color:#f3e9d2;padding:9px 11px;border-radius:9px;font-size:14px;line-height:1.4;white-space:pre-line;box-shadow:0 8px 22px #000b;pointer-events:none;border:1px solid #6e5b45}body.ontable header{padding:6px 16px;gap:6px 14px}body.ontable header h1{font-size:22px;margin:0}body.ontable header .chip{padding:2px 9px;font-size:13px}body.ontable #rbopen{padding:4px 10px!important}
 #game:not([hidden]){position:fixed;left:0;right:0;bottom:0;top:var(--hdr,0px);z-index:1}
 #tablevp{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:radial-gradient(ellipse at 50% 45%,#40653d 0%,#2b4a29 55%,#1b2f19 100%)}
 #tablevp.drag{cursor:grabbing}
@@ -262,7 +270,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zl</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zm</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
@@ -281,16 +289,16 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     <div class="w-top seatzone" id="seatT"></div>
     <div class="w-left seatzone" id="seatL"></div>
     <div class="w-right seatzone" id="seatR"></div>
-    <div class="w-track"><div id="tension" class="tr"></div><div id="trust"></div></div>
+    <div class="w-track"><div id="tchips"></div><div id="tension" class="tr"></div><div id="trust"></div></div>
     <div class="w-map"><div id="mapwrap"><svg id="map" viewBox="0 0 1000 640" role="img" aria-label="A préri térképe"></svg><div id="legend"></div></div></div>
     <div class="w-market"><div id="piles"></div><div class="rowwrap"><div class="tlabel">Nyílt sor</div><div class="cards" id="row"></div></div><div class="evslot"><div class="tlabel">Utolsó esemény</div><div class="card" id="event"></div></div></div>
     <div class="w-me"><div class="tlabel">A te helyed</div><div id="mybar"></div><div class="card" id="mine"></div></div>
   </div></div>
   <div id="tbar">
-    <button type="button" data-z="in" title="Nagyítás">＋</button><button type="button" data-z="out" title="Kicsinyítés">－</button><button type="button" data-z="fit" title="Az egész asztal">⟲ Asztal</button><button type="button" data-z="map" title="Ráközelítés a táblára">🗺 Tábla</button><button type="button" data-z="me" title="A saját helyed">🙋 Én</button><button type="button" id="drawopen">📜 Napló, jegyzet, összesítő</button>
+    <button type="button" id="drawopen" title="Napló, tesztjegyzet, összesítő" aria-label="Napló, tesztjegyzet, összesítő">📜</button>
   </div>
   <div id="actdock" class="dock"><button type="button" class="dockh" data-dock="actdock"><span>Akciók</span><span class="dk">▾</span></button><div class="dockb"><div id="prompt"></div></div></div>
-  <div id="handdock" class="dock"><button type="button" class="dockh" data-dock="handdock"><span>A kezed <span id="handn" class="note"></span></span><span class="dk">▾</span></button><div class="dockb"><div class="hand" id="hand"></div></div></div>
+  <div id="handdock" class="dock"><span id="handn" hidden></span><div class="dockb"><div class="hand" id="hand"></div></div></div>
   <div id="drawer" hidden><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Napló és jegyzetek</h2><button type="button" id="drawclose">Bezárás ✕</button></div>
   <div class="card" id="mpbar" hidden style="margin-bottom:10px">
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><b>Többjátékos parti · kód: <span id="mpcode" style="font-size:22px;letter-spacing:3px"></span></b><button id="mpcopy">Meghívó másolása</button><span id="mpmsg" class="note"></span></div>

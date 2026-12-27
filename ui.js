@@ -70,7 +70,8 @@ $('start').addEventListener('click', () => startGame());
 const CAM = { s: 0.5, x: 0, y: 0, init: false };
 function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || !view.clientWidth) return; let vw = view.clientWidth; const vh = view.clientHeight - (parseFloat(getComputedStyle($('game')).getPropertyValue('--handh')) || 0);
   let el = what === 'map' ? document.querySelector('.w-map') : what === 'me' ? document.querySelector('.w-me') : W;
-  const ox = what ? el.offsetLeft : 0, oy = what ? el.offsetTop : 0, ew = el.offsetWidth, eh = el.offsetHeight;
+  let ox = what ? el.offsetLeft : 0, oy = what ? el.offsetTop : 0, ew = el.offsetWidth, eh = el.offsetHeight;
+  if (what === 'map') { const tr = document.querySelector('.w-track'); eh = oy + eh - tr.offsetTop; oy = tr.offsetTop; }
   const vw0 = vw; vw = what && vw0 > 900 && !$('actdock').classList.contains('closed') ? vw0 - 410 : vw0;
   const s = Math.max(0.15, Math.min(2.5, what === 'map' ? Math.min(vw / ew, (vh - 56) / eh) * 0.97 : Math.max(Math.min(vw / ew, (vh - 56) / eh) * 0.98, Math.min(0.3, vw / ew))));
   CAM.s = s; CAM.x = (vw - ew * s) / 2 - ox * s; CAM.y = what === 'map' ? Math.max(56, 56 + (vh - 56 - eh * s) / 2) - oy * s : 56 - oy * s; camApply(); }
@@ -79,8 +80,8 @@ function camApply() { const view = $('tablevp'), W = $('world'); if (!view) retu
   W.style.transform = `translate(${CAM.x}px,${CAM.y}px) scale(${CAM.s})`; }
 function layoutTable() { const g = $('game'); if (!g || g.hidden) { document.body.classList.remove('ontable'); CAM.init = false; if ($('drawer')) $('drawer').hidden = true; return; } document.body.classList.add('ontable');
   const hd = document.querySelector('header'); document.documentElement.style.setProperty('--hdr', (hd ? hd.getBoundingClientRect().height : 0) + 'px');
-  const hh = $('handdock').classList.contains('closed') ? 40 : window.innerWidth < 700 ? 150 : 190; g.style.setProperty('--handh', hh + 'px');
-  if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; if (window.innerWidth < 700) { $('handdock').classList.add('closed'); const h2 = $('handdock').offsetHeight; g.style.setProperty('--handh', (h2 + 12) + 'px'); } camFit('map'); } }
+  const hh = window.innerWidth < 700 ? 150 : 190; g.style.setProperty('--handh', hh + 'px');
+  if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; camFit('map'); } }
 document.addEventListener('click', e => { const hc = e.target.closest('#hand > *'); if (hc && !e.target.closest('button')) { const was = hc.classList.contains('up'); [...$('hand').children].forEach(x => x.classList.remove('up')); if (!was) hc.classList.add('up'); } else if (!e.target.closest('#hand')) [...$('hand').children].forEach(x => x.classList.remove('up')); });
 document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); fitCards($(d.dataset.dock)); } });
 $('drawopen').addEventListener('click', () => { $('drawer').hidden = false; }); $('drawclose').addEventListener('click', () => { $('drawer').hidden = true; });
@@ -543,6 +544,7 @@ $('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addnote')
 function render() {
   if (!G) return; const me = human(); const myTurn = !!H && G.cur === me;
   $('chips').innerHTML = [`${G.round}. forduló (legfeljebb ${MAX_ROUNDS()})${G.round >= MAX_ROUNDS() - 1 ? ' – UTOLSÓ ELŐTTI vagy UTOLSÓ!' : ''}`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${G.rail}/6${railBlocked() ? ' (banditák zárják)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
+  $('tchips').innerHTML = $('chips').innerHTML; { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
     $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${s >= 8 ? 'béke köthető' : s <= -4 ? 'háborús ok esetén háború!' : 'semleges'}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
   $('trust').innerHTML = COMM.map(c => `<div class="tr"><b><span>${CNAME[c]}${G.taught[c] ? ' ✦' : ''}</span><span>${G.trust[c] > 0 ? '+' : ''}${G.trust[c]}</span></b><div class="bar"><i style="left:${(G.trust[c] + 5) * 10}%"></i></div></div>`).join('');
@@ -574,7 +576,7 @@ function render() {
     const L = locOpts(p); if (L.length) h += `<h3 style="margin-top:12px">Helyszín: ${NAME[p.pos]} (akció nélkül)</h3><div class="acts">${L.map((x, i) => `<button data-a="loc" data-v="${i}"${x.off ? ' disabled' : ''}>${esc(x.l)}</button>`).join('')}</div>`;
     if (!Object.keys(R).length && !STAY.includes(p.pos)) h += '<p class="note">Innen most nem tudsz továbbmenni (kevés az akció vagy nincs prém a vámhoz).</p>';
   }
-  $('prompt').innerHTML = h; const again = $('again'); if (again) again.onclick = () => $('restart').click();
+  $('prompt').innerHTML = h; compactPrompt(); const again = $('again'); if (again) again.onclick = () => $('restart').click();
   const tk = $('takeover'); if (tk) tk.onclick = () => { G.driver = CID; wakeUp(); };
   // saját tábla
   if (me) {
@@ -615,6 +617,26 @@ function render() {
     <div class="note">Speciális kész: ${p.specs.filter(s => s.done).length}</div></div>`).join('');
   drawLog(); layoutTable(); fitCards();
 }
+// ---------- akciógombok: csak a név, a magyarázat a ? mögött (Dave, 2026-12-27) ----------
+const ACT_HELP = { move: 'Utazás a kiemelt mezőre. A mezők alatt látszik, hány akcióba kerül.', stay: 'A mezőn maradsz és dolgozol: vadászat, bányászat, ranch-munka – vagy szembeszállsz az itt lévő legendás állattal.',
+  fire: 'A tábortűz egyszer +1 akciót ad. Háború kitörésekor és békekötéskor mindenkié újra ég.', blind: 'Lakott helyen 2 lapot húzol a húzópakliból (a nyílt sorból 1 lapot is elvehetsz helyette).',
+  spec: 'Teljesíted ezt a speciális küldetésedet, és megkapod a pontját.', ab: 'A karaktered saját képessége.', peace: 'Elszívod a békepipát: BÉKE lesz. Feltétel: a bizalmak összege legalább +8.',
+  unwar: 'Leveszed a mezőn lévő háborús okot, mielőtt kitörne miatta a háború.', vasokol: 'Old Shatterhand ingyenes képessége körönként egyszer: egy itt álló játékostól elveszel 1 lapot, vagy megsebzed.',
+  bandit: 'Harc a banditák ellen (kocka + fegyver). Siker: +1 GYP és Helldorf +1. Kudarc: sebet kapsz.', duel: 'Párbaj egy itt álló játékossal (kocka + fegyverszint). A győztes elvesz 1 nyersanyagot, a vesztes sebet kap.',
+  attack: 'Háborúban megtámadod ezt a közösséget. Győzelem: GYP, de a bizalom csökken.', end: 'Befejezed a körödet; a fel nem használt akciók elvesznek.', loc: 'A helyszín akció nélküli lehetősége.' };
+function compactPrompt() { const P = $('prompt'); if (!P) return;
+  P.querySelectorAll('button').forEach(b => { if (b.dataset.c || b.id) return; b.dataset.c = 1; const full = b.textContent.replace(/\s+/g, ' ').trim(); const m = full.match(/^(.*?)\s*\(/);
+    let name = m && m[1] ? m[1] : full; if (name.length > 30 && name.includes(':')) name = name.slice(0, name.indexOf(':'));
+    const help = [name !== full ? full : '', ACT_HELP[b.dataset.a] || ''].filter(Boolean).join('\n\n'); if (!help) return;
+    b.innerHTML = `<span class="an">${esc(name)}</span><i class="qm" data-tip="${esc(help)}" aria-label="Magyarázat">?</i>`; });
+  P.querySelectorAll('p.note').forEach(p => { if (p.dataset.c) return; p.dataset.c = 1; const full = p.textContent.trim(); if (full.length < 90) return; const first = full.split(/(?<=\.)\s/)[0];
+    p.innerHTML = `${esc(first.length < full.length ? first : full.slice(0, 80) + '…')}<i class="qm inl" data-tip="${esc(full)}" aria-label="Részletek">?</i>`; }); }
+{ const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
+  const show = q => { tip.textContent = q.dataset.tip; tip.style.display = 'block'; const r = q.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left - w - 10; if (x < 8) x = Math.min(innerWidth - w - 8, r.right + 10); if (x < 8) x = 8; tip.style.left = x + 'px'; tip.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + 'px'; };
+  document.addEventListener('mouseover', e => { const q = e.target.closest && e.target.closest('.qm'); if (q) show(q); else tip.style.display = 'none'; });
+  document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('.qm'); if (q) { e.stopPropagation(); e.preventDefault(); show(q); } else tip.style.display = 'none'; }, true);
+  document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true); }
 function fitCards(root) { (root || document).querySelectorAll('.kv').forEach(k => { if (k.closest('.charwide')) return; const b = k.querySelector('.kvb'); if (!b || !b.clientHeight) return;
   k.style.fontSize = ''; let fs = 14; while (b.scrollHeight > b.clientHeight + 1 && fs > 9) { fs -= 0.5; k.style.fontSize = fs + 'px'; } }); }
 function card(c, me, top, btn, hl) {
