@@ -555,6 +555,10 @@ function render() {
     draw ? `<button data-a="take" data-v="${i}">Elveszem (1 akció)</button>` : '')).join('');
   $('hand').innerHTML = me && me.hand.length ? me.hand.map((c, i) => card(c, me, '', myTurn && playable(me, c) ? `<button class="main" data-a="play" data-v="${i}">Kijátszom (1 akció)</button>` : `<span class="why">${esc(whyNot(me, c))}</span>`, myTurn && playable(me, c))).join('') : '<p class="note">Üres a kezed.</p>';
   // játékosok
+  { const goal = GOAL(), sp = p => p.specs.filter(s => s.done).length, z = v => v ? v : `<span class="z">0</span>`;
+    $('score').innerHTML = `<table><thead><tr><th>Játékos</th><th>GYP (cél ${goal})</th><th>Arany</th><th>Prém</th><th>Fegyver</th><th>Bányász</th><th>Seb</th><th>Kéz</th><th>Spec. kész</th><th>Oldal</th><th>Hol van</th></tr></thead><tbody>${G.players.map(p => `<tr class="${p === G.cur ? 'cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><td>${p === G.cur ? '▶ ' : ''}<span class="dot"></span><b>${esc(nm(p))}</b></td><td><span class="gyp">${p.gyp}</span><span class="bar"><i style="width:${Math.min(100, p.gyp / goal * 100)}%"></i></span></td><td>${z(p.ar)}</td><td>${z(p.pr)}</td><td>${p.wl}</td><td>${p.ml || 1}</td><td>${p.wounds ? p.wounds + '/3' : '<span class="z">–</span>'}</td><td>${p.hand.length}</td><td>${z(sp(p))}</td><td>${p.side === 'A' ? 'A' : p.side === 'B' ? 'B' : '–'}</td><td>${seen(p) ? NAME[p.pos] : '<span class="z">rejtve</span>'}</td></tr>`).join('')}</tbody></table>`;
+    $('piles').textContent = `· húzópakli ${G.deck.length} lap · dobott ${G.discard.length} · eseménypakli ${G.story.length} lap hátra`;
+    $('handn').textContent = me ? `· ${me.hand.length}/5 lap` : ''; }
   $('players').innerHTML = G.players.map(p => `<div class="card pl${p === G.cur ? ' cur' : ''}" style="--c:${COLOR[p.ch]}"><h3>${esc(nm(p))}</h3>
     <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
     <div class="note">Arany ${p.ar} · prém ${p.pr} · fegyver ${p.wl} · bányász ${p.ml || 1}${p.horse ? ' · ló' : ''}</div>
