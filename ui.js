@@ -525,7 +525,7 @@ $('savedlist').addEventListener('click', e => { const b = e.target.closest('[dat
 setTimeout(listSaved, 50);
 
 // ---------- napló ----------
-window.onLog = () => { if (!$('game').hidden) drawLog(); scheduleSave(); };
+window.onLog = () => { if (!$('game').hidden) { drawLog(); checkToasts(); } scheduleSave(); };
 function drawLog() {
   $('log').innerHTML = allLog().slice(-250).map(e => `<div class="${e.cls}">${e.r ? `<span class="note">F${e.r}</span> ` : ''}${esc(e.s)}</div>`).join('');
 }
@@ -615,7 +615,7 @@ function render() {
     <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
     <div class="note">Arany ${p.ar} · prém ${p.pr} · fegyver ${p.wl} · bányász ${p.ml || 1}${p.horse ? ' · ló' : ''}</div>
     <div class="note">Speciális kész: ${p.specs.filter(s => s.done).length}</div></div>`).join('');
-  drawLog(); layoutTable(); fitCards();
+  drawLog(); layoutTable(); fitCards(); checkToasts();
 }
 // ---------- akciógombok: csak a név, a magyarázat a ? mögött (Dave, 2026-12-27) ----------
 const ACT_HELP = { move: 'Utazás a kiemelt mezőre. A mezők alatt látszik, hány akcióba kerül.', stay: 'A mezőn maradsz és dolgozol: vadászat, bányászat, ranch-munka – vagy szembeszállsz az itt lévő legendás állattal.',
@@ -638,7 +638,19 @@ function compactPrompt() { const P = $('prompt'); if (!P) return;
   document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('.qm'); if (q) { e.stopPropagation(); e.preventDefault(); show(q); } else tip.style.display = 'none'; }, true);
   document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true); }
 function fitCards(root) { (root || document).querySelectorAll('.kv').forEach(k => { if (k.closest('.charwide')) return; const b = k.querySelector('.kvb'); if (!b || !b.clientHeight) return;
-  k.style.fontSize = ''; let fs = 14; while (b.scrollHeight > b.clientHeight + 1 && fs > 9) { fs -= 0.5; k.style.fontSize = fs + 'px'; } }); }
+  k.style.fontSize = ''; k.classList.remove('tight', 'tighter'); let fs = 14; const a = k.querySelector(".kvadat"), over = () => b.scrollHeight > b.clientHeight + 1 || (a && (a.scrollHeight > a.clientHeight + 1 || a.scrollWidth > a.clientWidth + 1));
+  while (over() && fs > 10) { fs -= 0.5; k.style.fontSize = fs + 'px'; }
+  if (over()) k.classList.add('tight'); if (over()) { k.classList.remove('tight'); k.classList.add('tighter'); } while (over() && fs > 8) { fs -= 0.5; k.style.fontSize = fs + 'px'; } }); }
+// ---------- felugró eredmények: párbaj, dobások, csapdák stb. (Dave tesztjegyzete, 2026-12-27) ----------
+const TOAST = { n: 0, first: null };
+const TOAST_PAT = [[/^Párbaj:/, '⚔️'], [/nyeri a párbajt|^Döntetlen/, '🏆'], [/bányászik|vadászik/, '🎲'], [/belelép Santer|kiolvassa a nyomokból/, '🪤'], [/kidől|megsebesül/, '🩸'], [/^BÉKE/, '🕊️'], [/HÁBORÚ/, '🔥'], [/legyőzi|elejti/, '🎯'], [/szökést/, '🏃'], [/teljesíti:/, '⭐'], [/^Esemény:/, '📜']];
+function checkToasts() { if (!G || $('game').hidden) return; const L = G.log, f = L[0] && L[0].s;
+  if (f !== TOAST.first || L.length < TOAST.n) { TOAST.first = f; TOAST.n = L.length; return; }
+  let box = $('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; $('game').appendChild(box); }
+  for (let i = Math.max(TOAST.n, L.length - 6); i < L.length; i++) { const s = L[i].s, m = TOAST_PAT.find(([re]) => re.test(s)); if (!m) continue;
+    const t = document.createElement('div'); const me = human(); t.className = 'toast' + (me && s.includes(nm(me)) ? ' me' : ''); t.innerHTML = `<i>${m[1]}</i><span>${esc(s.length > 220 ? s.slice(0, 217) + '…' : s)}</span>`; box.appendChild(t);
+    while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => t.classList.add('out'), 6000); setTimeout(() => t.remove(), 6600); }
+  TOAST.n = L.length; }
 function card(c, me, top, btn, hl) {
   const loc = c.k === 'm' ? (c.loc.length > 6 ? 'Bárhol' : c.loc.map(l => NAME[l]).join(' / ')) : EQUIP_WHERE;
   const cost = c.k === 'm' ? costTxt(c.cost) : costTxt(me ? costFor(me, c) : c.cost);

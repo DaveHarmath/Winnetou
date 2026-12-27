@@ -98,6 +98,14 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 .cards.charwide{grid-template-columns:1fr!important}
 #mb .cards{justify-content:center}
 .kvalso{margin-top:auto}
+.kvkep,.kvszal,.kvalso{flex-shrink:0}.kvadat{min-height:0}
+.kvsor>span:last-child{min-width:0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+.kv.tight .kvkep{height:58px}.kv.tighter .kvkep{height:40px}
+/* felugró eredmények az asztalon (Dave, 2026-12-27) */
+#toasts{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(680px,92vw)}
+.toast{background:#2a1f14f0;color:#f8efdc;font-size:18px;font-weight:600;line-height:1.3;padding:10px 16px;border-radius:12px;border:2px solid #ffd54a;box-shadow:0 10px 28px #000c;display:flex;gap:12px;align-items:center;animation:tin .25s ease-out;transition:opacity .5s}
+.toast i{font-size:30px;font-style:normal;flex:none}.toast.out{opacity:0}.toast.me{border-color:#6cc58f}
+@keyframes tin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 .kv button{min-height:38px;padding:4px 10px;font-size:15px;background:var(--kmv);color:var(--tn);border:1.5px solid var(--tn)}
 .kv button.main{background:var(--kr);color:var(--kmv);border-color:var(--kr)}
 .kv.play{box-shadow:0 0 0 3px var(--good),0 3px 10px #0005}
@@ -270,7 +278,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zm</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zn</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
