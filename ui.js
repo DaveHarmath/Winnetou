@@ -66,25 +66,41 @@ async function startGame(lob) {
   loop();
 }
 $('start').addEventListener('click', () => startGame());
-// ---------- tábla nagyítása / mozgatása (Dave, 2026-12-27) ----------
-{ const Z = { s: 1, x: 0, y: 0 }, view = $('mapview'), inner = $('mapzoom'), pts = new Map(); let drag = null, moved = false, pinch = null;
-  const clampZ = () => { const w = view.clientWidth, h = view.clientHeight; Z.s = Math.max(1, Math.min(4, Z.s)); Z.x = Math.min(0, Math.max(w - w * Z.s, Z.x)); Z.y = Math.min(0, Math.max(h - h * Z.s, Z.y)); };
-  const apply = () => { clampZ(); inner.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.s})`; view.classList.toggle('zoomed', Z.s > 1.01); };
-  const zoomAt = (f, cx, cy) => { const ns = Math.max(1, Math.min(4, Z.s * f)), k = ns / Z.s; Z.x = cx - (cx - Z.x) * k; Z.y = cy - (cy - Z.y) * k; Z.s = ns; apply(); };
+// ---------- virtuális asztal: kamera (nagyítás / mozgatás), dokkok, fiók (Dave, 2026-12-27) ----------
+const CAM = { s: 0.5, x: 0, y: 0, init: false };
+function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || !view.clientWidth) return; const vw = view.clientWidth, vh = view.clientHeight - (parseFloat(getComputedStyle($('game')).getPropertyValue('--handh')) || 0);
+  let el = what === 'map' ? document.querySelector('.w-map') : what === 'me' ? document.querySelector('.w-me') : W;
+  const ox = what ? el.offsetLeft : 0, oy = what ? el.offsetTop : 0, ew = el.offsetWidth, eh = el.offsetHeight;
+  const s = Math.max(0.15, Math.min(2.5, what === 'map' ? Math.min(vw / ew, (vh - 56) / eh) * 0.97 : vw / ew * 0.98));
+  CAM.s = s; CAM.x = (vw - ew * s) / 2 - ox * s; CAM.y = what === 'map' ? Math.max(56, 56 + (vh - 56 - eh * s) / 2) - oy * s : 56 - oy * s; camApply(); }
+function camApply() { const view = $('tablevp'), W = $('world'); if (!view) return; const vw = view.clientWidth, vh = view.clientHeight, ww = W.offsetWidth * CAM.s, wh = W.offsetHeight * CAM.s;
+  CAM.x = Math.min(vw * 0.6, Math.max(vw * 0.4 - ww, CAM.x)); CAM.y = Math.min(vh * 0.6, Math.max(vh * 0.4 - wh, CAM.y));
+  W.style.transform = `translate(${CAM.x}px,${CAM.y}px) scale(${CAM.s})`; }
+function layoutTable() { const g = $('game'); if (!g || g.hidden) { document.body.classList.remove('ontable'); CAM.init = false; if ($('drawer')) $('drawer').hidden = true; return; } document.body.classList.add('ontable');
+  const hd = document.querySelector('header'); document.documentElement.style.setProperty('--hdr', (hd ? hd.getBoundingClientRect().height : 0) + 'px');
+  const hh = $('handdock').offsetHeight; g.style.setProperty('--handh', (hh ? hh + 12 : 0) + 'px');
+  if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; if (window.innerWidth < 700) { $('handdock').classList.add('closed'); const h2 = $('handdock').offsetHeight; g.style.setProperty('--handh', (h2 + 12) + 'px'); } camFit('map'); } }
+document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); } });
+$('drawopen').addEventListener('click', () => { $('drawer').hidden = false; }); $('drawclose').addEventListener('click', () => { $('drawer').hidden = true; });
+new MutationObserver(() => layoutTable()).observe($('game'), { attributes: true, attributeFilter: ['hidden'] });
+{ const Z = CAM, view = $('tablevp'), pts = new Map(); let drag = null, moved = false, pinch = null;
+  const apply = camApply;
+  const zoomAt = (f, cx, cy) => { const ns = Math.max(0.15, Math.min(2.5, Z.s * f)), k = ns / Z.s; Z.x = cx - (cx - Z.x) * k; Z.y = cy - (cy - Z.y) * k; Z.s = ns; apply(); };
   const rel = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  view.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, x, y); }, { passive: false });
+  view.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); const mouse = e.deltaX === 0 && Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY);
+    if (e.ctrlKey || mouse) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y); else { Z.x -= e.deltaX; Z.y -= e.deltaY; apply(); } }, { passive: false });
   view.addEventListener('pointerdown', e => { pts.set(e.pointerId, rel(e)); moved = false;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: Z.s }; drag = null; }
     else if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; });
   view.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, rel(e));
     if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch.d > 0) { const f = pinch.s * d / pinch.d / Z.s; zoomAt(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } moved = true; return; }
-    if (drag && Z.s > 1.01) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; view.classList.add('drag'); try { view.setPointerCapture(e.pointerId); } catch (x) {} } if (moved) { Z.x = drag.zx + dx; Z.y = drag.zy + dy; apply(); } } });
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; view.classList.add('drag'); try { view.setPointerCapture(e.pointerId); } catch (x) {} } if (moved) { Z.x = drag.zx + dx; Z.y = drag.zy + dy; apply(); } } });
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { drag = null; view.classList.remove('drag'); } };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => view.addEventListener(t, up));
   view.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-  $('zoomctl').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; const w = view.clientWidth / 2, h = view.clientHeight / 2;
-    if (b.dataset.z === 'in') zoomAt(1.4, w, h); else if (b.dataset.z === 'out') zoomAt(1 / 1.4, w, h); else { Z.s = 1; Z.x = 0; Z.y = 0; apply(); } });
-  window.addEventListener('resize', apply); }
+  $('tbar').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; const w = view.clientWidth / 2, h = view.clientHeight / 2;
+    if (b.dataset.z === 'in') zoomAt(1.3, w, h); else if (b.dataset.z === 'out') zoomAt(1 / 1.3, w, h); else camFit(b.dataset.z === 'fit' ? null : b.dataset.z); });
+  window.addEventListener('resize', () => { layoutTable(); apply(); }); }
 // ---------- Parti barátokkal: váróterem, a meghívott maga választ karaktert (Dave, 2026-12-27) ----------
 let LOBBY = null;
 const inviteUrl = code => (inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]) + (inClaude() ? '' : '?parti=' + code);
@@ -582,7 +598,9 @@ function render() {
       <div class="sr"><span title="Arany">🪙 ${p.ar}</span><span title="Prém">🦫 ${p.pr}</span><span title="Fegyverszint">⚔ ${p.wl}</span><span title="Bányászszint">⛏ ${p.ml || 1}</span><span title="Seb">🩸 ${p.wounds}/3</span><span title="Kész speciális küldetés">★ ${sp(p)}</span>${p.trophies ? `<span title="Trófea">🏆 ${p.trophies}</span>` : ''}${p.fire ? '<span title="Tábortűz még ég">🔥</span>' : ''}</div>
       <div class="sr2"><span class="backs" title="Lapok a kézben">${'<i></i>'.repeat(p.hand.length)}</span>${p.hand.length} lap · ${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'}</div></div>`;
     const mi = me ? G.players.indexOf(me) : -1, others = mi < 0 ? G.players : [...G.players.slice(mi + 1), ...G.players.slice(0, mi)];
-    $('seats').innerHTML = others.map(seat).join(''); $('mybar').innerHTML = me ? seat(me) : '';
+    { const k = others.length, L = k >= 3 ? [others[0]] : [], R = k >= 3 ? [others[k - 1]] : [], T = k >= 3 ? others.slice(1, k - 1) : others;
+      $('seatL').innerHTML = L.map(seat).join(''); $('seatT').innerHTML = T.map(seat).join(''); $('seatR').innerHTML = R.map(seat).join(''); }
+    $('mybar').innerHTML = me ? seat(me) : '';
     const canBlind = myTurn && me && canDraw(me);
     $('piles').innerHTML = `<div class="pile"><div class="back" title="Húzópakli"><b>Húzópakli</b><span>${G.deck.length}</span></div>${canBlind ? '<button class="main" data-a="blind">2 lap vakon (1 akció)</button>' : `<span class="note" style="text-align:center;max-width:150px">${myTurn ? 'Húzni lakott helyen lehet' : ''}</span>`}</div>
       <div class="pile"><div class="back d" title="Dobópakli"><b>Dobott</b><span>${G.discard.length}</span></div></div>
@@ -592,7 +610,7 @@ function render() {
     <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
     <div class="note">Arany ${p.ar} · prém ${p.pr} · fegyver ${p.wl} · bányász ${p.ml || 1}${p.horse ? ' · ló' : ''}</div>
     <div class="note">Speciális kész: ${p.specs.filter(s => s.done).length}</div></div>`).join('');
-  drawLog();
+  drawLog(); layoutTable();
 }
 function card(c, me, top, btn, hl) {
   const loc = c.k === 'm' ? (c.loc.length > 6 ? 'Bárhol' : c.loc.map(l => NAME[l]).join(' / ')) : EQUIP_WHERE;
@@ -635,6 +653,7 @@ function specCard(s, p, extra, cls) { const d = s.def || s;
   return kvCard({ cls: 's' + (s.side === 'B' ? ' b' : '') + (cls ? ' ' + cls : ''), fej: 'Speciális', al: CH[p.ch].nev, emb: `<b>${s.g}</b><small>GYP</small>`, nev: d.nev,
     old: s.side === 'X' ? '' : s.side, sorok: [['Helyszín', d.loc ? d.loc.map(l => NAME[l]).join(' / ') : 'bárhol']], hat: SPEC_TXT[s.id] || '', also: extra || '' });
 }
+const FIGPOS = {};
 function drawMap(me, myTurn) {
   const R = myTurn ? reach(me) : {};
   let s = `<rect x="0" y="0" width="400" height="640" fill="var(--zI)"/><rect x="400" y="0" width="330" height="640" fill="var(--zK)"/><rect x="730" y="0" width="270" height="640" fill="var(--zT)"/>
@@ -671,8 +690,10 @@ function drawMap(me, myTurn) {
       <circle cx="${x + 33 + o}" cy="${y + 45}" r="11" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="${fresh ? 3.5 : 2}"/><text x="${x + 33 + o}" y="${y + 49.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`; }); });
   const at = {}; G.players.forEach(p => { if (!seen(p)) return; (at[p.pos] = at[p.pos] || []).push(p); });
   Object.keys(at).forEach(n => { const [x, y] = POS[n]; at[n].forEach((p, i) => { const k = at[n].length; const fx = x - (k - 1) * 14 + i * 28, fy = y;
-    s += `<g><title>${esc(nm(p))}</title><circle cx="${fx}" cy="${fy}" r="15" fill="${COLOR[p.ch]}" stroke="${p.human ? '#ffd54a' : '#fff'}" stroke-width="${p.human ? 4 : 2}"/><text x="${fx}" y="${fy + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`; }); });
+    s += `<g data-fig="${p.id}" data-x="${fx}" data-y="${fy}"><title>${esc(nm(p))}</title><circle cx="${fx}" cy="${fy}" r="15" fill="${COLOR[p.ch]}" stroke="${p.human ? '#ffd54a' : '#fff'}" stroke-width="${p.human ? 4 : 2}"/><text x="${fx}" y="${fy + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`; }); });
   $('map').innerHTML = s;
+  document.querySelectorAll('#map [data-fig]').forEach(g => { const id = g.dataset.fig, nx = +g.dataset.x, ny = +g.dataset.y, o = FIGPOS[id];
+    if (o && (o[0] !== nx || o[1] !== ny) && g.animate) g.animate([{ transform: `translate(${o[0] - nx}px,${o[1] - ny}px)` }, { transform: 'translate(0px,0px)' }], { duration: 650, easing: 'ease-in-out' }); FIGPOS[id] = [nx, ny]; });
   $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>';
 }
 $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
