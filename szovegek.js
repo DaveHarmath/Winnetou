@@ -49,7 +49,7 @@ const CARD_TXT = {
 const EQUIP_WHERE = 'Kijátszás ott, ahol használod: fegyver és ágyú bárhol; bányászeszköz a bányánál (Nugget-tsil, Kanyon) és Helldorfban (ott 1 arannyal olcsóbb); ló a Ranchon és az indián falvakban; az Ezüstpuska bármelyik közösségnél; egyéb eszköz bármely lakott helyen (a pipa a Tisztáson is). A Kereskedőállomáson bármit.';
 
 const SPEC_TXT = {
-  'W-A3': 'Ahol a foglyok vannak. Helldorf +2', 'W-A4': 'Fort Union. Feltétel: bizalomösszeg ≥ +8 és 3 pozitív közösség. Békét köt',
+  'W-A3': 'Ahol a foglyok vannak. Helldorf +2', 'W-A4': 'Fort Union. Feltétel: bizalomösszeg ≥ +12 és 4 pozitív közösség. Békét köt',
   'W-A5': 'Ahol háborús ok van: leveszed', 'W-A6': 'Tisztás. Feltétel: egy indián és egy telepes közösség ≥ +2',
   'W-B1': 'A Vasparipa vonalának végén. Az utolsó sínt elbontod', 'SzerzA': 'A játék végén: ha a Vasparipa a határvidékig jutott +2, indián földig +4, az Apacs puebloig +6 GYP (6 a maximum)', 'W-B2': 'Ahol Santer jelölője, Santer vagy banditák vannak: leveszed / megsebzed / elkergeted',
   'W-B5': 'Kanyon. 3 arany a tóba', 'W-B6': 'Tisztás, háborúban. Feltétel: Apacsok és Komancsok ≥ +1',

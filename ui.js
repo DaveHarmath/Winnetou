@@ -66,6 +66,10 @@ async function startGame(lob) {
   loop();
 }
 $('start').addEventListener('click', () => startGame());
+// Folytatás (Dave, 2026-12-28: frissítés vagy bezárás után ne vesszen el a játék): minden kör végén a teljes állás a böngészőbe mentődik
+function saveSolo() { try { localStorage.setItem('winnetou-allas', ser()); } catch (e) {} }
+function resumeInfo() { try { const s = localStorage.getItem('winnetou-allas'); if (!s) return null; const g = JSON.parse(s); if (g.over || !g.players) return null; const me = g.players.find(p => p.human); return { s, t: `Folytatás: ${g.round}. forduló${me ? ', ' + CH[me.ch].nev : ''}` }; } catch (e) { return null; } }
+$('resume').addEventListener('click', () => { const R = resumeInfo(); if (!R) return; mpLeave(); adopt(R.s); over = false; GID++; $('setup').hidden = true; $('game').hidden = false; log(`Folytatás a ${G.round}. fordulóból (a mentett kör elejétől)`, 'big'); loop(); });
 // ---------- virtuális asztal: kamera (nagyítás / mozgatás), dokkok, fiók (Dave, 2026-12-27) ----------
 const CAM = { s: 0.5, x: 0, y: 0, init: false };
 function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || !view.clientWidth) return; let vw = view.clientWidth; const vh = view.clientHeight - (parseFloat(getComputedStyle($('game')).getPropertyValue('--handh')) || 0);
@@ -231,12 +235,13 @@ async function loop() {
     G.turnIdx++;
     if (G.turnIdx >= G.players.length) { G.turnIdx = 0; G.roundOn = false; endRound(); render(); await showNotice();
       if (G.players.some(q => q.gyp >= GOAL()) || G.round >= MAX_ROUNDS()) { applyFinal(); await pushState(); showFinal(); return; }
+      if (!MP && !G.over) saveSolo();
       if (G.massacre && G.massacre.r === G.round && !G.massacre.shown) { G.massacre.shown = 1; if (MP) MP.masSeen = G.massacre.r + G.massacre.node; await pushState(); await massacrePopup(); } }
     await pushState();
   }
 }
 function endRound() {
-  if (G.war.length && (sum() <= -4 || (G.state !== 'beke' && G.war.some(w => w.age >= 1))) && G.state !== 'haboru') startWar(); // piros háborús ok vagy feszültség ≤ −4 (Dave, 2026-12-27)
+  if (warTrigger()) startWar(); // 2 piros háborús ok egyszerre, vagy feszültség ≤ −5 (Dave, 2026-12-28)
     if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
   const sid = G.story.shift();
   if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: STORY_NO[sid], r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
@@ -434,7 +439,7 @@ function locOpts(p) {
     if (p.wl < 2 && p.ar >= 2) add('gun', 'Fegyver: 2 arany → 2. szintű fegyver', () => { p.ar -= 2; p.wl = 2; log(`${nm(p)} fegyvert vesz`); });
     const m = inGame('M'); if (m && !G.cannonSold && p !== m && p.ar >= 3 && G.state === 'haboru') add('cannon', 'Merril ágyúja: 3 arany Merrilnek', () => { p.ar -= 3; m.ar += 3; p.cannon = true; G.cannonSold = true; log(`${nm(p)} megveszi Merril ágyúját`); });
   }
-  if (railLine().includes(here) && !L.some(x => x.k === 'rail') && p.ch !== 'W' && p.ch !== 'T') L.push({ k: 'railno', l: `Sínépítés most nem megy: ${!railOptions().length ? 'a Vasparipa vonala kész (6/6)' : banditAt(here) ? 'banditák vannak itt' : p.ar < railCost(p) ? `${railCost(p)} arany kell` : 'már építettél ebben a körben'}`, f: null, off: true });
+  if (false) L.push({ k: 'railno', l: `Sínépítés most nem megy: ${!railOptions().length ? 'a Vasparipa vonala kész (6/6)' : banditAt(here) ? 'banditák vannak itt' : p.ar < railCost(p) ? `${railCost(p)} arany kell` : 'már építettél ebben a körben'}`, f: null, off: true });
   if (tollReady(p)) add('toll', 'Háborús ok lerakása ide (3 haditoll, a feszültség negatív)', () => placeTollWar(p));
   if (p.ch === 'S' && p.side === 'B' && hasSpec(p, 'SB2') && ['bolt', 'helldorf'].includes(here) && p.hand.some(c => c.k === 'e'))
     add('sell', 'Eszköz eladása: +1 arany (Burton küldetés)', () => { const i = p.hand.findIndex(c => c.k === 'e'); G.discard.push(p.hand.splice(i, 1)[0]); p.ar++; p.st.sold++; });
@@ -485,7 +490,7 @@ async function doHuman(p, a) {
   if (a.type === 'kal') { const x = kalHere(p); if (!x) return; H.acts--; const n0 = G.log.length; kalTry(p, a.v === '1'); await ask(x.s.nev, G.log.slice(n0).map(l => `<p>${esc(l.s)}</p>`).join(''), [{ l: 'Tovább', v: 1 }]); return; }
   if (a.type === 'bandit') { if (!banditAt(p.pos)) return; H.acts--; const r = await playBattle('Banditák elkergetése', esc(nm(p)) + ' emberei', 2 + p.wl, 'Banditák', 3, p.cannon, undefined, p, true); if (!r) { H.acts++; return; } chaseBandit(p, r); return; }
 }
-function canPeace(p) { return pipeHolder(p) && G.state !== 'beke' && sum() >= 8 && positives() >= 3 && !(p.ch === 'T' && p.side === 'A') && p.ch !== 'S'; }
+function canPeace(p) { return pipeHolder(p) && G.state !== 'beke' && peaceReady() && !(p.ch === 'T' && p.side === 'A') && p.ch !== 'S'; }
 function canUnwar(p) { return canRemoveWar(p) && G.war.some(w => w.node === p.pos); }
 
 // ---------- modális ablak ----------
@@ -548,7 +553,7 @@ function render() {
   $('chips').innerHTML = [`${G.round}. forduló (legfeljebb ${MAX_ROUNDS()})${G.round >= MAX_ROUNDS() - 1 ? ' – UTOLSÓ ELŐTTI vagy UTOLSÓ!' : ''}`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${G.rail}/6${railBlocked() ? ' (banditák zárják)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
   $('tchips').innerHTML = $('chips').innerHTML + (G.simple ? '<span class="chip" title="Egyszerűsített szabályok: nincs titkos úticél és célállomás-tipp, a lábnyomok mutatják az irányt">Egyszerűsített szabályok</span>' : ''); { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
-    $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${s >= 8 ? 'béke köthető' : s <= -4 ? 'háborús ok esetén háború!' : 'semleges'}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
+    $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${G.state === 'beke' ? 'béke van' : G.state === 'haboru' ? 'háború van' : peaceReady() ? 'béke köthető' : s >= PEACE_SUM ? `béke: még ${PEACE_POS - positives()} pozitív közösség kell` : s <= WAR_SUM ? 'háborús ok esetén háború!' : `béke +${PEACE_SUM}-nél, háború ${WAR_SUM}-nél vagy 2 piros oknál`}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
   $('trust').innerHTML = COMM.map(c => `<div class="tr"><b><span>${CNAME[c]}${G.taught[c] ? ' ✦' : ''}</span><span>${G.trust[c] > 0 ? '+' : ''}${G.trust[c]}</span></b><div class="bar"><i style="left:${(G.trust[c] + 5) * 10}%"></i></div></div>`).join('');
   drawMap(me, myTurn);
   // esemény
@@ -625,7 +630,7 @@ function render() {
 // ---------- akciógombok: csak a név, a magyarázat a ? mögött (Dave, 2026-12-27) ----------
 const ACT_HELP = { kal: 'A kalandod következő lépése ezen a mezőn.', kaltake: 'Magadhoz veszed az itt várakozó kalandot, és lépésenként végigviszed. Egyszerre egy kalandod lehet.', move: 'Utazás a kiemelt mezőre. A mezők alatt látszik, hány akcióba kerül.', stay: 'A mezőn maradsz és dolgozol: vadászat, bányászat, ranch-munka – vagy szembeszállsz az itt lévő legendás állattal.',
   fire: 'A tábortűz egyszer +1 akciót ad. Háború kitörésekor és békekötéskor mindenkié újra ég.', blind: 'Lakott helyen 2 lapot húzol a húzópakliból (a nyílt sorból 1 lapot is elvehetsz helyette).',
-  spec: 'Teljesíted ezt a speciális küldetésedet, és megkapod a pontját.', ab: 'A karaktered saját képessége.', peace: 'Elszívod a békepipát: BÉKE lesz. Feltétel: a bizalmak összege legalább +8.',
+  spec: 'Teljesíted ezt a speciális küldetésedet, és megkapod a pontját.', ab: 'A karaktered saját képessége.', peace: 'Elszívod a békepipát: BÉKE lesz. Feltétel: a bizalmak összege legalább +12, és legalább 4 közösség bizalma pozitív.',
   unwar: 'Leveszed a mezőn lévő háborús okot, mielőtt kitörne miatta a háború.', vasokol: 'Old Shatterhand ingyenes képessége körönként egyszer: egy itt álló játékostól elveszel 1 lapot, vagy megsebzed.',
   bandit: 'Harc a banditák ellen (kocka + fegyver). Siker: +1 GYP és Helldorf +1. Kudarc: sebet kapsz.', duel: 'Párbaj egy itt álló játékossal (kocka + fegyverszint). A győztes elvesz 1 nyersanyagot, a vesztes sebet kap.',
   attack: 'Háborúban megtámadod ezt a közösséget. Győzelem: GYP, de a bizalom csökken.', end: 'Befejezed a körödet; a fel nem használt akciók elvesznek.', loc: 'A helyszín akció nélküli lehetősége.' };
@@ -663,7 +668,7 @@ function card(c, me, top, btn, hl) {
   const k = (c.k === 'e' && me ? costFor(me, c) : c.cost) || {};
   const emb = c.k === 'm' ? `<b>${c.gyp}</b><small>GYP</small>` : (k.ar || k.pr) ? `<b>${k.ar || k.pr}</b><small>${k.ar ? 'arany' : 'prém'}</small>` : '<small>ingyen</small>';
   return kvCard({ cls: c.k + (t === 'w3' ? ' leg' : '') + (hl ? ' play' : ''), fej: c.k === 'm' ? 'Küldetés' : 'Eszköz', al: c.k === 'm' ? '' : kat, emb, nev: c.n,
-    sorok: [[c.k === 'm' ? 'Helyszín' : 'Kijátszás', c.k === 'm' ? loc : equipWhere(c)], [c.k === 'm' ? 'Költség' : 'Ár', cost]], hat: CARD_TXT[c.n] || '', also: (top || '') + (btn || '') });
+    sorok: [[c.k === 'm' ? 'Helyszín' : 'Kijátszás', c.k === 'm' ? loc : equipWhere(c)], [c.k === 'm' ? 'Költség' : 'Ár', cost]], hat: (CARD_TXT[c.n] || '') + (c.rew ? `${CARD_TXT[c.n] ? '. ' : ''}Jutalom: ${rewardTxt(c.rew)}` : ''), also: (top || '') + (btn || '') });
 }
 function equipWhere(c) { const t = c.tag || '';
   return c.n === 'Ezüstpuska' ? 'bármelyik közösség, Kereskedőállomás' : (t[0] === 'w' || t === 'cannon') ? 'bárhol' : t === 'horse' ? 'Ranch, indián falvak, Kereskedőállomás'
@@ -714,7 +719,7 @@ function drawMap(me, myTurn) {
       ${go ? `<text x="${x}" y="${y + 70}" text-anchor="middle" font-size="14" fill="var(--sky)">${go.cost} akció</text>` : ''}</g>`;
     // jelölők a mező felett
     const mk = [];
-    G.war.filter(w => w.node === n).forEach(w => mk.push(w.age >= 1 ? ['#b3261e', '!', 'Háborús ok – PIROS: ha a forduló végéig senki nem veszi le, kitör a háború'] : ['#e0a800', '!', 'Háborús ok – SÁRGA (friss): a forduló végén pirosra fordul']));
+    G.war.filter(w => w.node === n).forEach(w => mk.push(w.age >= 1 ? ['#b3261e', '!', 'Háborús ok – PIROS: ha a forduló végén egyszerre 2 piros ok van a táblán, kitör a háború'] : ['#e0a800', '!', G.state === 'beke' ? 'Háborús ok – békében nem fordul pirosra, és nem tör ki miatta háború (csak ha a feszültség −4-re esik). Levétele +1 GYP.' : 'Háborús ok – SÁRGA (friss): a forduló végén pirosra fordul; 2 piros egyszerre = háború']));
     G.tokens.filter(t => t.node === n).forEach(t => mk.push(['#222', (me && me.ch === 'S') || G.showHidden ? TOKNAME[t.type][0] : '?', 'Santer-jelölő']));
     if (G.patrols.includes(n)) mk.push(['#6b4fa0', 'J', 'Járőr']);
     if (G.herbMap[n] > 0) mk.push(['#3f8f4f', '🌿', `Gyógynövény: ${G.herbMap[n]} (Nscho-tschi gyűjti: érkezéskor 1)`, G.herbMap[n]]);
@@ -754,4 +759,5 @@ $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 function kalBox(p) { const k = kalOf(p); if (!k) return ''; const K = KAL[k.id];
   return `<h3>Kaland: ${esc(K.nev)}</h3><div class="note">${K.steps.map((s, i) => `<div style="${i === k.step ? 'font-weight:700' : i < k.step ? 'opacity:.55;text-decoration:line-through' : ''}">${i + 1}. ${esc(NAME[s.node])} – ${esc(s.nev)}${i === k.step ? ': ' + esc(s.desc) : ''}</div>`).join('')}<div style="margin-top:4px">Forrás: ${esc(K.forras)}</div></div>`; }
 fillSetup();
+{ const R = resumeInfo(), b = $('resume'); if (R && b && !inClaude()) { b.hidden = false; b.textContent = R.t; } }
 }
