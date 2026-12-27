@@ -274,6 +274,7 @@ function tollReady(p) { return p.ch === 'T' && p.tolls >= 3 && sum() < 0; }
 function tollWar(p) { p.tolls = Math.min(3, p.tolls); if (!p.human && tollReady(p)) placeTollWar(p); }
 function placeTollWar(p) { p.tolls = 0; log(`${nm(p)} 3 haditollal háborús okot rak le`, 'bad'); addWarCause(p.pos, p); }
 function makePeace(p) { if (G.state === 'beke') return; G.state = 'beke'; G.peaceRound = G.peaceRound || G.round; G.everPeace = true; log(`BÉKE – ${nm(p)} békét köt`, 'big'); if (G.war.length) log(`A békekötéssel mind a ${G.war.length} háborús ok lekerül a tábláról`); G.players.forEach(q => q.fire = true); log('A békekötéskor mindenki tábortüze újra fellobban', 'good');
+  if (p.ch === 'W' || p.ch === 'K') { gyp(p, 1, 'béketeremtés'); log(`${nm(p)}: +1 GYP, mert ő kötötte meg a békét`, 'good'); } // béketeremtő bónusz (Dave, 2026-12-27)
   G.notice = { t: 'BÉKE!', s: `Mindenki Tábortüze újra ég (+1 akció). ${nm(p)} békét kötött${G.war.length ? `, és mind a ${G.war.length} háborús ok lekerül a tábláról` : ''}. A karakterek oldalt váltanak, és a békepakli bekerül.` }; G.war = []; switchSides(); // Dave, 2026-12-21: békekötéskor minden háborús ok lekerül
   if (!G.peaceDeckIn) { G.peaceDeckIn = true; G.deck.push(...peaceDeck()); shuffle(G.deck); } }
 function startWar() { if (G.state === 'haboru') return;
@@ -436,7 +437,8 @@ function aiGuessToken(k = 1) { const u = [...new Set(TOK_FULL)], out = []; while
 function destGuesses(p, node) {
   G.players.filter(q => q !== p && CH[q.ch].hidden && q.dest && !q.destOpen && q.tracks.includes(node)).forEach(q => {
     if (p.human && typeof window !== 'undefined') (p.pendingDest = p.pendingDest || []).push(q.id); else resolveDest(p, q, aiGuessDest(q)); }); }
-function aiGuessDest(q) { const sc = n => (Math.min(...q.tracks.map(t => DIST[t][n])) <= 1 ? 2 : 0) + (INHABITED.includes(n) ? 0.8 : 0) + rnd() * 1.6; // a gép: a nyom melletti lakott helyeket tippeli
+// kicsit okosabb gép: néha „megérzi” a cél zónáját, kb. 17% találat (Dave, 2026-12-27)
+function aiGuessDest(q) { const hint = rnd() < 0.3, S = {}; NODES.forEach(n => { S[n] = (Math.min(...q.tracks.map(t => DIST[t][n])) <= 1 ? 2 : 0) + (INHABITED.includes(n) ? 0.8 : 0) + (['nugget', 'kanyon', 'vadasz', 'pecos'].includes(n) ? 0.6 : 0) + (hint && ZONE[n] === ZONE[q.dest] ? 2 : 0) + rnd() * 1.6; }); const sc = n => S[n]; // a gép: a nyom melletti lakott helyeket tippeli
   return NODES.filter(n => !q.tracks.includes(n)).sort((a, b) => sc(b) - sc(a))[0]; }
 function resolveDest(p, q, g) { if (!g) return; const ok = g === q.dest, tr = CH[p.ch].nyom, n = tr ? (ok ? 2 : 1) : (ok ? 1 : 0);
   p.st.destGuess = (p.st.destGuess || 0) + 1;

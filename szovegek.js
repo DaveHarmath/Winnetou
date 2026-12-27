@@ -85,10 +85,10 @@ const SPEC_TXT = {
 };
 
 const ABILITY_TXT = {
-  W: 'Tárgyalás (1 akció, 1×/forduló, közösségnél, nem háborúban): bizalom +1 és 1 lap húzás. +1 GYP csak ha a bizalom mínuszból 0-ra emelkedik. Békeszavak küldetés: 8 tárgyalás = 5 GYP. Tárgyaláskor tárgyalás-tokent tesz le (3 van): a következő bizalomvesztésből 1-et felfog. Nyomvadász. Vérszövetség. Mindig nála a békepipa. Nyomolvasás: Santer jelölőjénél 2 típust tippelhetsz (más csak 1-et).',
+  W: 'Tárgyalás (1 akció, 1×/forduló, közösségnél, nem háborúban): bizalom +1 és 1 lap húzás. +1 GYP csak ha a bizalom mínuszból 0-ra emelkedik. Békeszavak küldetés: 8 tárgyalás = 5 GYP. Tárgyaláskor tárgyalás-tokent tesz le (3 van): a következő bizalomvesztésből 1-et felfog. Nyomvadász. Vérszövetség. Mindig nála a békepipa; ha ő köti meg a békét: +1 GYP. Nyomolvasás: Santer jelölőjénél 2 típust tippelhetsz (más csak 1-et).',
   OS: 'Vasököl (ingyen, körönként 1×, bármikor a körödben): egy veled egy mezőn álló karaktertől 1 lapot elvesz, vagy megsebzi. Nyomvadász. Nyomolvasás: Santer jelölőjénél 2 típust tippelhetsz (más csak 1-et).',
   S: 'Banditák / Les (1 akció, 1×/kör): 1 jelölő a meződre vagy egy szomszédosra. Ha valaki belelép: +1 GYP. Postakocsi-kirablás.',
-  M: 'Nyílt mozgás. Járőr (1 akció): legfeljebb 1 mezőre lévő Santer-jelölőt levesz, oda járőr kerül (ott nem lehet új jelölő). A-oldalon pipája van.',
+  M: 'Nyílt mozgás. Járőr (1 akció): legfeljebb 1 mezőre lévő Santer-jelölőt levesz, oda járőr kerül (ott nem lehet új jelölő). A-oldalon pipája van; ha ő köti meg a békét: +1 GYP.',
   T: 'Uszítás (1 akció, 1×/kör, indián falunál, A oldal): bizalom −1, +1 lap, haditoll. +1 GYP, ha ettől 0 alá esik. 3 haditoll (több nem lehet) + negatív feszültség: háborús okot rakhat le oda, ahol áll. Kiowa vám neki jár.',
   K: 'Tanítás (1 akció, közösségenként 1×): bizalom +1, és az a közösség nem eshet 0 alá. Táblabónusz: 2. tanítástól +1 lap, 3.: +2 GYP, 5.: +3 GYP. A-oldalon pipája van.',
   N: 'Gyógynövényt gyűjt (érkezéskor 1, max 6). Gyógyítás (1 akció, 1 gyógynövény): más sebe −1, +1 GYP. 2 gyógynövény = gyógyszer, a Kereskedőállomáson 2 GYP. A-oldalon pipája van.',
