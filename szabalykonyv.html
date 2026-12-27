@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Winnetou – A nagy préri · Szabálykönyv (tesztváltozat)</title>
+<style>
+@page { size: A4; margin: 15mm 16mm 16mm 16mm; }
+:root { --ink:#2b2118; --paper:#fbf5e9; --rust:#a4471f; --sand:#e9d9b8; --sage:#5d7a52; --sky:#3f6f8f; --muted:#6d5d4b; --line:#cdb68c; }
+* { box-sizing: border-box; }
+html { background:#fff; }
+body { margin:0; color:var(--ink); font: 10.4pt/1.42 Georgia, "Times New Roman", serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1, h2, h3, .disp { font-family: Rockwell, "Rockwell Extra Bold", "American Typewriter", Georgia, serif; font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 17pt; color: var(--rust); margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--rust); break-after: avoid; }
+h3 { font-size: 11.6pt; margin: 4mm 0 1.5mm; color: var(--ink); break-after: avoid; }
+p { margin: 0 0 2.2mm; }
+ul, ol { margin: 0 0 2.4mm; padding-left: 5mm; }
+li { margin: 0 0 .8mm; }
+b { color: #1d150e; }
+.page { break-before: page; }
+.cols { columns: 2; column-gap: 7mm; }
+.cols > * { break-inside: avoid; }
+.box { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--rust); border-radius: 2mm; padding: 2.6mm 3.4mm; margin: 0 0 3mm; break-inside: avoid; }
+.box.green { border-left-color: var(--sage); }
+.box.blue { border-left-color: var(--sky); }
+.box h3:first-child { margin-top: 0; }
+.tip { font-size: 9.4pt; color: var(--muted); font-style: italic; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; font-size: 9.6pt; break-inside: avoid; }
+th { text-align: left; font-family: Rockwell, Georgia, serif; background: var(--sand); padding: 1.4mm 2mm; border-bottom: 1.5px solid var(--line); }
+td { padding: 1.3mm 2mm; border-bottom: 1px solid #eadfca; vertical-align: top; }
+tr:nth-child(even) td { background: #fdf9f1; }
+.num { text-align: center; white-space: nowrap; }
+.tag { display:inline-block; font: 700 8pt Rockwell, Georgia, serif; padding: .3mm 1.6mm; border-radius: 1mm; color:#fff; background: var(--rust); vertical-align: 1px; }
+.tag.g { background: var(--sage); } .tag.b { background: var(--sky); } .tag.k { background: #6b5a45; }
+/* címlap */
+.cover { height: 262mm; display:flex; flex-direction:column; justify-content:space-between; border: 3px double var(--rust); padding: 14mm 12mm; background: linear-gradient(#f6ead2, #efdcb6); }
+.cover .t1 { font: 700 13pt Rockwell, Georgia, serif; letter-spacing: .35em; color: var(--rust); text-transform: uppercase; }
+.cover h1 { font-size: 46pt; line-height: 1.02; margin: 4mm 0 2mm; color: #3a2a1b; }
+.cover .t2 { font: 700 22pt Rockwell, Georgia, serif; color: var(--rust); margin-bottom: 8mm; }
+.cover .lead { font-size: 12.5pt; max-width: 135mm; }
+.cover .facts { display:flex; gap: 6mm; flex-wrap: wrap; margin-top: 6mm; }
+.cover .facts div { background: rgba(255,255,255,.55); border: 1px solid var(--line); border-radius: 2mm; padding: 2.5mm 4mm; font: 700 10.5pt Rockwell, Georgia, serif; }
+.cover .foot { font-size: 9.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 3mm; }
+.toc { columns: 2; column-gap: 8mm; font-size: 10pt; }
+.toc div { display:flex; justify-content:space-between; border-bottom: 1px dotted var(--line); padding: .8mm 0; break-inside: avoid; }
+/* karakterlapok */
+.chars { display:grid; grid-template-columns: 1fr 1fr; gap: 3.2mm; }
+.ch { border: 1px solid var(--line); border-radius: 2mm; background: var(--paper); padding: 2.6mm 3.2mm; break-inside: avoid; font-size: 9.5pt; line-height: 1.36; }
+.ch h3 { margin: 0 0 1mm; font-size: 12.5pt; display:flex; justify-content:space-between; align-items:baseline; }
+.ch .meta { color: var(--muted); font-size: 8.8pt; margin-bottom: 1.4mm; }
+.ch p { margin: 0 0 1.2mm; }
+.flow { display:flex; gap: 2mm; align-items: stretch; margin: 1mm 0 3mm; }
+.flow div { flex:1; background: var(--paper); border:1px solid var(--line); border-radius: 2mm; padding: 2mm 2.6mm; font-size: 9.4pt; }
+.flow div b.n { display:block; font: 700 15pt Rockwell, Georgia, serif; color: var(--rust); line-height: 1; margin-bottom: 1mm; }
+.map { width: 100%; height: 90mm; display:block; margin: 0 0 1.5mm; }
+.small { font-size: 9pt; }
+.ref { border: 2.5px solid var(--rust); border-radius: 3mm; padding: 4mm 5mm; background: var(--paper); }
+.ref h2 { border: 0; margin-bottom: 1mm; }
+.ref .cols { column-gap: 8mm; }
+.ref h3 { color: var(--rust); }
+@media screen { body { max-width: 860px; margin: 0 auto; padding: 18px 18px 40px; font-size: 16px; } .page { margin-top: 12mm; padding-top: 8mm; border-top: 1px dashed var(--line); } .cover { height: auto; min-height: 120mm; gap: 8mm; } }
+@media screen and (max-width: 640px) { .cols, .toc { columns: 1; } .chars { grid-template-columns: 1fr; } .flow { flex-direction: column; } .cover h1 { font-size: 34pt; } .cover .cols { column-count: 1 !important; } }
+</style>
+</head>
+<body>
+
+<!-- ============ CÍMLAP ============ -->
+<section class="cover">
+  <div>
+    <div class="t1">Szabálykönyv · tesztváltozat</div>
+    <h1>Winnetou</h1>
+    <div class="t2">A nagy préri</div>
+    <p class="lead">Kalandozó társasjáték a 60-as évek indiánfilmjeinek világában. Indiánok, sápadtarcúak és a két világ között élők járják a prérit. Mindenki a saját útját keresi: van, aki békét akar, van, aki háborút, és van, akinek csak az arany számít.</p>
+    <div class="facts"><div>2–6 játékos</div><div>8 karakter</div><div>Aszimmetrikus</div><div>Béke és háború</div></div>
+  </div>
+  <div class="cols" style="column-count:3;column-gap:6mm">
+    <div class="box"><h3>Járd be a prérit</h3><p style="margin:0">Apacs pueblótól Fort Unionig: vadászat, aranybánya, kereskedés, vasút és legendás állatok.</p></div>
+    <div class="box green"><h3>Teljesíts küldetéseket</h3><p style="margin:0">Közös és titkos küldetések, karakterenként más célokkal és képességekkel.</p></div>
+    <div class="box blue"><h3>Béke vagy háború?</h3><p style="margin:0">A közösségek bizalma dönti el a préri sorsát. Te húzod a sorsot, vagy ő téged?</p></div>
+  </div>
+  <div class="foot">Tesztváltozat, 2026. december 27. A szabályok a böngészős tesztjátékkal egyeznek. Ami még változhat, azt a 12. fejezet sorolja fel.</div>
+</section>
+
+<!-- ============ TARTALOM + ÁTTEKINTÉS ============ -->
+<section class="page">
+  <h2>Tartalom</h2>
+  <div class="toc">
+    <div><span>1. A játék célja</span><span>2</span></div>
+    <div><span>2. A játék elemei</span><span>2</span></div>
+    <div><span>3. Előkészület</span><span>3</span></div>
+    <div><span>4. A forduló menete</span><span>3</span></div>
+    <div><span>5. Akciók</span><span>4</span></div>
+    <div><span>6. A préri helyszínei</span><span>5</span></div>
+    <div><span>7. Kártyák</span><span>6</span></div>
+    <div><span>8. Próbák, harc és sebek</span><span>7</span></div>
+    <div><span>9. Bizalom, béke és háború</span><span>8</span></div>
+    <div><span>10. A Vasparipa</span><span>9</span></div>
+    <div><span>11. A karakterek</span><span>10</span></div>
+    <div><span>12. A játék vége és a tesztváltozat</span><span>12</span></div>
+    <div><span>Gyors összefoglaló</span><span>13</span></div>
+  </div>
+
+  <h2 style="margin-top:6mm">1. A játék célja</h2>
+  <p>Minden játékos egy karaktert irányít, és <b>győzelmi pontot (GYP)</b> gyűjt. Pontot küldetésekért, speciális küldetésekért, a karakter képességeiért, harcokért, vasútépítésért és a legendás fegyverekért kapsz.</p>
+  <p>Nincs közös cél. A karakterek mást akarnak: Winnetou és Klekih-petra a békéből él, Tangua és Santer a háborúból, Old Shatterhand és Sam Hawkens mindkettőből hasznot húz. A préri sorsa, vagyis hogy béke vagy háború lesz, a játékosok kezében van.</p>
+  <div class="box"><b>A játék vége:</b> ha egy forduló végén valakinek legalább <b>25 GYP</b>-je van (2–3 játékosnál <b>30 GYP</b>), a játék véget ér. Mivel ez mindig a forduló végén történik, mindenki ugyanannyit lép. Ezután jönnek a játék végi pontok, és a legtöbb GYP nyer. Döntetlen megengedett.</div>
+
+  <h2 style="margin-top:6mm">2. A játék elemei</h2>
+  <div class="cols">
+    <div><h3>Térkép</h3><p>13 helyszín három zónában: <span class="tag">indián föld</span> <span class="tag g">határvidék</span> <span class="tag b">telepes terület</span>. Az utak összekötik a szomszédos helyszíneket.</p></div>
+    <div><h3>Közösségek</h3><p>Öt közösség él a prérin: <b>Apacsok, Kiowák, Komancsok</b> (indiánok), <b>Helldorf</b> és <b>Fort Union</b> (telepesek). Mindegyiknek van <b>bizalom</b>-sávja (−5 és +5 között) és <b>katonai értéke</b>.</p></div>
+    <div><h3>Karakterlapok</h3><p>8 karakter. A legtöbbnek <b>A és B oldala</b> van; hogy melyik él, azt a szövetségi állapot dönti el (béke, tűzszünet vagy háború).</p></div>
+    <div><h3>Kártyák</h3><p><b>Küldetések</b> és <b>eszközök</b> egy közös húzópakliban, valamint egy <b>béke-</b> és egy <b>háborús pakli</b>, amelyek később kerülnek a játékba. <b>Eseménypakli</b> (24 lap): minden forduló végén egy esemény. Karakterenként <b>speciális küldetések</b>.</p></div>
+    <div><h3>Nyersanyagok</h3><p><b>Arany</b> (a telepesek pénze) és <b>prém</b> (az indián területek pénze). Mellettük <b>sebjelölők</b> és <b>GYP-jelölők</b>.</p></div>
+    <div><h3>Jelölők a térképen</h3><p>Háborús ok, tárgyalás-token, Santer jelölői, Merril járőrei, banditák, legendás állat, foglyok, gyógynövények (🌿, csak Nscho-tschivel), sínszakaszok.</p></div>
+  </div>
+</section>
+
+<!-- ============ ELŐKÉSZÜLET + FORDULÓ ============ -->
+<section class="page">
+  <h2>3. Előkészület</h2>
+  <ol>
+    <li>Tedd ki a térképet. A bizalomsávokon a kezdőértékek: <b>Apacsok +1, Kiowák −2, Komancsok 0, Helldorf 0, Fort Union +1</b>. A szövetségi állapot <b>tűzszünet</b>.</li>
+    <li>Ha <b>Nscho-tschi</b> játékban van, tegyél gyógynövényt (🌿) a helyszínekre: Tanácskozás tisztása 2, Pecos-gázló 2, Vadászterület 2, Kanyon 1, Nugget-tsil 1. A gyógynövény addig marad ott, amíg Nscho-tschi fel nem veszi, és nem nő vissza.</li>
+    <li>Keverd meg a húzópaklit. Csak a küldetés- és eszközlapok kellenek, a béke- és a háborús pakli most félre kerül. Csapj fel <b>6 lapot</b>: ez a <b>nyílt sor</b>. Állítsd össze az eseménypaklit a játékosszám szerint (lásd az <b>Eseménypakli összeállítása</b> táblázatot a 7. fejezetben), és keverd meg.</li>
+    <li>Mindenki választ egy karaktert, és a bábuját a kezdőhelyére teszi (11. fejezet).</li>
+    <li><b>Kezdő nyersanyag:</b> az indián karakterek (Winnetou, Tangua, Nscho-tschi) <b>2 prém</b>et kapnak, a többiek <b>2 arany</b>at és <b>1 prém</b>et.</li>
+    <li>Mindenki húz <b>3 kártyát</b> a kezébe.</li>
+    <li><b>Speciális küldetések:</b> mindkét oldalad küldetéseiből húzz 3-at, és tarts meg titokban 2-t. Old Shatterhand és Sam Hawkens csak egy készletből választ, mert nekik nincs B oldaluk. Winnetou a <b>Békeszavak</b>, Tangua a <b>Haditollak</b> küldetést is megkapja.</li>
+    <li>A kezdőjátékos véletlenszerű, utána az óramutató járása szerint haladtok.</li>
+  </ol>
+
+  <h2 style="margin-top:5mm">4. A forduló menete</h2>
+  <p>Egy fordulóban mindenki sorra kerül. A saját körödben <b>2 akciót</b> hajtasz végre, és mellettük ingyenes lépéseid is lehetnek.</p>
+  <div class="flow">
+    <div><b class="n">1</b><b>A köröd</b><br>2 akció (5. fejezet), bármilyen sorrendben, ugyanazt kétszer is.</div>
+    <div><b class="n">2</b><b>Ingyenes lépések</b><br>Ajándék, csere, vásárlás, sínépítés, gyógyszer eladása, Tábortűz, Vasököl. Ezek nem kerülnek akcióba.</div>
+    <div><b class="n">3</b><b>A forduló vége</b><br>Amikor mindenki lépett, következik a forduló vége, lásd lent.</div>
+  </div>
+  <div class="box">
+    <h3>A forduló vége, ebben a sorrendben</h3>
+    <ol style="margin-bottom:0">
+      <li><b>Kitör-e a háború?</b> Ha van a térképen <b>piros</b> háborús ok, vagy van bármilyen háborús ok és a <b>feszültség −4 vagy rosszabb</b>, kitör a háború (9. fejezet).</li>
+      <li><b>Háborús okok fordulnak:</b> a sárga (friss) háborús okokat pirosra fordítod. Béke idején nem fordulnak.</li>
+      <li><b>Esemény:</b> fordítsd fel az eseménypakli felső lapját, és hajtsd végre.</li>
+      <li><b>A nyílt sor öregszik:</b> a sor első, vagyis legrégebbi lapja kikerül, a végére új lap jön.</li>
+      <li><b>Vége a játéknak?</b> Ha valaki elérte a célpontot (25 vagy 30 GYP), a játék véget ér. Akkor is vége, ha letelt a 20. forduló (2–3 játékosnál a 24.).</li>
+    </ol>
+  </div>
+  <div class="box green"><h3>Tábortűz</h3><p style="margin:0">Mindenkinek van egy Tábortüze. Egyszer elhasználhatod: <b>+1 akció</b> a körödben. Amikor <b>kitör a háború</b> vagy <b>megkötik a békét</b>, mindenkinek újra fellobban a tüze.</p></div>
+</section>
+
+<!-- ============ AKCIÓK ============ -->
+<section class="page">
+  <h2>5. Akciók</h2>
+  <p>Mindegyik akció <b>1 akcióba</b> kerül. Hogy melyik hol végezhető, az a helyszíntől függ.</p>
+  <table>
+    <tr><th style="width:27%">Akció</th><th>Mit csinálsz</th></tr>
+    <tr><td><b>Utazás</b></td><td>Egy szomszédos helyszínre lépsz. A Nugget-tsilbe vezető utak <b>2 akcióba</b> kerülnek. <b>Lóval</b> 1 akcióért két mezőt is mehetsz, és a Nugget-tsilbe is 1 akcióért jutsz el. A <b>Vasparipa</b> vonalán 1 akcióért bármelyik állomásra utazhatsz (10. fejezet). A <b>Kiowa faluba</b> belépni 1 prém vám, amely Tanguáé, ha játékban van.</td></tr>
+    <tr><td><b>Kártyahúzás</b></td><td>Csak lakott helyen (közösség, Kereskedőállomás, Echo-Cannon, Ranch). Elveszel <b>1 lapot a nyílt sorból</b>, vagy húzol <b>2 lapot vakon</b> a pakliból.</td></tr>
+    <tr><td><b>Küldetés teljesítése</b></td><td>Kijátszol egy küldetéslapot a rajta jelölt helyszínen: kifizeted a költségét, teljesíted a feltételét, és megkapod a GYP-t és a hatást.</td></tr>
+    <tr><td><b>Eszköz felvétele</b></td><td>Kijátszol egy eszközlapot (fegyver, ló, bányászeszköz stb.) a megfelelő helyen, és kifizeted az árát. Ettől kezdve a hatása tartós.</td></tr>
+    <tr><td><b>Speciális küldetés</b></td><td>Ha a titkos speciális küldetésed feltétele teljesül, felfordítod és megkapod a pontját. Csak a karaktered éppen aktív oldalán lévő küldetés számít.</td></tr>
+    <tr><td><b>Helyszín munkája</b></td><td>Vadászat, bányászat, legendás állat megtámadása, vagy egy hely funkciójának újbóli használata, ha ott maradsz (6. fejezet).</td></tr>
+    <tr><td><b>Háborús ok levétele</b></td><td>Leveszel egy háborús okot arról a helyszínről, ahol állsz. Ha közösségnél vagy, annak bizalma +1. A jutalom karakterenként más (9. fejezet).</td></tr>
+    <tr><td><b>Párbaj</b></td><td>Kihívsz egy veled egy mezőn álló, nem sebesült karaktert (8. fejezet).</td></tr>
+    <tr><td><b>Támadás</b></td><td>Csak háborúban. Megtámadod a közösséget, ahol állsz (8. fejezet).</td></tr>
+    <tr><td><b>Banditák elkergetése</b></td><td>Ha banditák vannak a helyszíneden: harc (8. fejezet).</td></tr>
+    <tr><td><b>Képesség</b></td><td>A karakterlapodon álló képesség, ha akcióba kerül (11. fejezet).</td></tr>
+    <tr><td><b>Békepipa</b></td><td>Ha van békepipád, és teljesülnek a feltételek: béke (9. fejezet).</td></tr>
+  </table>
+
+  <h3>Ingyenes lépések</h3>
+  <p>Ezek nem kerülnek akcióba, és mindegyiket helyszínenként egyszer használhatod a körödben.</p>
+  <div class="cols">
+    <div class="box green"><b>Ajándék</b> (bármely közösségnél, fordulónként egyszer): indián közösségnek 1 prém, telepesnek 1 arany, és a bizalma <b>+1</b>.</div>
+    <div class="box green"><b>Csere:</b> Kereskedőállomás: 2 prém → 1 arany, vagy 2 arany → 1 prém. Helldorf: 2 arany → 1 prém. Komancs tábor: 1 prém → 2 arany.</div>
+    <div class="box green"><b>Vásárlás</b> (Kereskedőállomás): eszközt közvetlenül a nyílt sorból is megvehetsz az áráért. <b>Fort Union:</b> 2 aranyért 2. szintű fegyver.</div>
+    <div class="box green"><b>Sínépítés</b> a Vasparipa vonalán (10. fejezet). <b>Háborús ok lerakása:</b> Tangua képessége (11. fejezet).</div>
+  </div>
+  <div class="box blue"><b>Kézlimit: 5 lap.</b> Ha több lapod lenne, a köröd végén dobd el a többletet.</div>
+</section>
+
+<!-- ============ HELYSZÍNEK ============ -->
+<section class="page">
+  <h2>6. A préri helyszínei</h2>
+  <svg class="map" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" font-family="Rockwell, Georgia, serif">
+    <rect x="0" y="0" width="1000" height="600" rx="16" fill="#f4e6c8"/>
+    <path d="M0 0 H400 L420 600 H0 Z" fill="#e6caa0" opacity=".75"/>
+    <path d="M400 0 H715 L735 600 H420 Z" fill="#d6dcb8" opacity=".85"/>
+    <path d="M715 0 H1000 V600 H735 Z" fill="#cbd8de" opacity=".9"/>
+    <text x="20" y="36" font-size="20" fill="#8a5a2b" font-weight="700">INDIÁN FÖLD</text>
+    <text x="560" y="36" font-size="20" fill="#5d7a52" font-weight="700" text-anchor="middle">HATÁRVIDÉK</text>
+    <text x="985" y="36" font-size="20" fill="#3f6f8f" font-weight="700" text-anchor="end">TELEPES TERÜLET</text>
+    <g stroke="#6b5a45" stroke-width="4" stroke-linecap="round">
+      <line x1="150" y1="140" x2="210" y2="390"/><line x1="150" y1="140" x2="330" y2="250"/><line x1="210" y1="390" x2="330" y2="250"/>
+      <line x1="330" y1="250" x2="330" y2="510"/><line x1="210" y1="390" x2="330" y2="510"/><line x1="150" y1="140" x2="480" y2="90"/>
+      <line x1="330" y1="250" x2="500" y2="310"/><line x1="480" y1="90" x2="650" y2="200"/><line x1="650" y1="200" x2="500" y2="310"/>
+      <line x1="500" y1="310" x2="560" y2="530"/><line x1="650" y1="200" x2="800" y2="300"/><line x1="480" y1="90" x2="790" y2="80"/>
+      <line x1="790" y1="80" x2="800" y2="300"/><line x1="790" y1="80" x2="935" y2="190"/><line x1="800" y1="300" x2="935" y2="190"/>
+      <line x1="800" y1="300" x2="840" y2="515"/><line x1="935" y1="190" x2="840" y2="515"/><line x1="330" y1="510" x2="560" y2="530"/>
+      <line x1="560" y1="530" x2="840" y2="515"/>
+    </g>
+    <g stroke="#6b5a45" stroke-width="4" stroke-dasharray="10 9" stroke-linecap="round">
+      <line x1="60" y1="330" x2="150" y2="140"/><line x1="60" y1="330" x2="210" y2="390"/>
+    </g>
+    <g font-size="17" font-weight="700" text-anchor="middle" fill="#2b2118">
+      <g><circle cx="150" cy="140" r="30" fill="#a4471f"/><text x="150" y="190">Apacs pueblo</text><text x="150" y="146" fill="#fff" font-size="15">4</text></g>
+      <g><circle cx="330" cy="510" r="30" fill="#a4471f"/><text x="330" y="560">Kiowa falu</text><text x="330" y="516" fill="#fff" font-size="15">5</text></g>
+      <g><circle cx="480" cy="90" r="30" fill="#a4471f"/><text x="480" y="140">Komancs tábor</text><text x="480" y="96" fill="#fff" font-size="15">4</text></g>
+      <g><circle cx="650" cy="200" r="30" fill="#3f6f8f"/><text x="650" y="250">Helldorf</text><text x="650" y="206" fill="#fff" font-size="15">2</text></g>
+      <g><circle cx="790" cy="80" r="30" fill="#3f6f8f"/><text x="790" y="130">Fort Union</text><text x="790" y="86" fill="#fff" font-size="15">6</text></g>
+      <g><circle cx="210" cy="390" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="150" y="430">Pecos-gázló</text></g>
+      <g><circle cx="330" cy="250" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="350" y="222">Tanácskozás tisztása</text></g>
+      <g><circle cx="60" cy="330" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="70" y="372">Nugget-tsil</text></g>
+      <g><circle cx="500" cy="310" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="500" y="352">Vadászterület</text></g>
+      <g><circle cx="560" cy="530" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="580" y="572">Kanyon</text></g>
+      <g><circle cx="800" cy="300" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="800" y="342">Kereskedőállomás</text></g>
+      <g><circle cx="935" cy="190" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="925" y="232">Echo-Cannon</text></g>
+      <g><circle cx="840" cy="515" r="22" fill="#fbf5e9" stroke="#6b5a45" stroke-width="3"/><text x="840" y="557">Ranch</text></g>
+    </g>
+  </svg>
+  <p class="tip" style="margin-top:-1mm">Színes kör: közösség, benne a katonai értéke. Szaggatott vonal: 2 akciós út (a Nugget-tsilbe).</p>
+  <table>
+    <tr><th style="width:24%">Helyszín</th><th>Mit kínál</th></tr>
+    <tr><td><b>Apacs pueblo</b> <span class="tag">közösség</span></td><td>Érkezéskor <b>1 sebed begyógyul</b>, és ha ott maradsz, újra gyógyulhatsz. Ide ébrednek a kidőlt karakterek.</td></tr>
+    <tr><td><b>Kiowa falu</b> <span class="tag">közösség</span></td><td>Belépni <b>1 prém vám</b>. Postakocsi-állomás.</td></tr>
+    <tr><td><b>Komancs tábor</b> <span class="tag">közösség</span></td><td>Csere: 1 prém → 2 arany.</td></tr>
+    <tr><td><b>Helldorf</b> <span class="tag b">közösség</span></td><td>Csere: 2 arany → 1 prém. Itt a bányászeszköz 1 arannyal olcsóbb. Postakocsi-állomás.</td></tr>
+    <tr><td><b>Fort Union</b> <span class="tag b">közösség</span></td><td>2. szintű fegyver 2 aranyért. Háborúban itt vehető meg Merril ágyúja 3 aranyért.</td></tr>
+    <tr><td><b>Kereskedőállomás</b></td><td>A „joker” hely: <b>bármilyen eszköz</b> kijátszható itt, és eszközt közvetlenül a nyílt sorból is vehetsz. Csere. Postakocsi-állomás.</td></tr>
+    <tr><td><b>Echo-Cannon</b></td><td>Innen indul a <b>Vasparipa</b>.</td></tr>
+    <tr><td><b>Ranch</b></td><td><b>Ranch-munka</b> (1 akció): +1 arany.</td></tr>
+    <tr><td><b>Vadászterület, Pecos-gázló</b></td><td><b>Vadászat</b> (1 akció): kocka + fegyverszint. <b>Nyúl</b> 3+ → 1 prém, <b>szarvas</b> 6+ → 2 prém, <b>bölény</b> 6+ → 3 prém (a bölénynél 1-es dobás sebet okoz). A szarvas és a bölény „nagyvadnak” számít.</td></tr>
+    <tr><td><b>Nugget-tsil, Kanyon</b></td><td><b>Bányászat</b> (1 akció): kocka + bányászszint. <b>Aranypor</b> 3+ → 1 arany, <b>aranyrög</b> 5+ → 2 arany, <b>telér</b> 7+ → 3 arany (1-es dobásnál beomlik a táró: seb). A Nugget-tsilben <b>+1 arany</b> jár, de minden bányászás után <b>Apacsok −1</b>.</td></tr>
+    <tr><td><b>Tanácskozás tisztása</b></td><td>Békék és haditanácsok helye, sok küldetés célpontja.</td></tr>
+  </table>
+  <p class="tip">Érkezéskor a helyszín hatása ingyen jár, például a gyógyulás az Apacs puebloban. A vadászat, a bányászat és a Ranch-munka akcióba kerül. Ha egy helyen maradsz, 1 akcióért újra használhatod a funkcióját. <b>Postakocsi-állomás</b> a Kiowa falu, Helldorf és a Kereskedőállomás: egyes lapok és események ezekre hivatkoznak.</p>
+</section>
+
+<!-- ============ KÁRTYÁK ============ -->
+<section class="page">
+  <h2>7. Kártyák</h2>
+  <div class="cols">
+    <div class="box"><h3>Küldetéslap ✦</h3><p>A lapon áll: hol teljesíthető, mibe kerül (arany, prém vagy egy lap eldobása), mi a feltétele, és mennyi GYP-t ad. Teljesítéskor azonnal megkapod a pontot, és a hatás is azonnal érvényes (például „Helldorf +1”). Utána a lap a dobópakliba kerül.</p></div>
+    <div class="box blue"><h3>Eszközlap ⚙</h3><p>Fegyver, ló, bányászeszköz, gyógyszer és különleges tárgyak. Felvétel után a hatása tartós. Hol vehető fel: fegyver és ágyú bárhol; bányászeszköz bányában vagy Helldorfban; ló a Ranchon vagy indián faluban; az Ezüstpuska bármelyik közösségnél; minden más bármely lakott helyen; a Kereskedőállomáson bármi.</p></div>
+  </div>
+  <h3>Fegyverszintek</h3>
+  <table>
+    <tr><th>Szint</th><th>Példák</th><th>Mire jó</th></tr>
+    <tr><td class="num">1</td><td>Mindenki ezzel kezd (kés, régi puska).</td><td>Nyúl, a többi vadra csak nagy dobással.</td></tr>
+    <tr><td class="num">2</td><td>Revolver, Tomahawk, Ismétlőpuska, Lovassági karabély, Kétcsövű vadászpuska, Liddy</td><td>Szarvas és bölény, harc, párbaj.</td></tr>
+    <tr><td class="num">3 <span class="tag">legendás</span></td><td>Ezüstpuska, Henry-karabély, Medveölő</td><td><b>Két kockával dobsz, és a jobbik számít</b>: vadászatnál, párbajban, legendás állatnál és harcban. A játék végén <b>+2 GYP</b>. Egyszerre csak egy legendás fegyvered lehet.</td></tr>
+  </table>
+  <p>A karakterhez illő eszköz olcsóbb a saját karakterének. Például az Ezüstpuska Winnetounak, a Henry-karabély és a Medveölő Old Shatterhandnek kerül kevesebbe.</p>
+
+  <h3>A nyílt sor</h3>
+  <p>A nyílt sorban mindig 6 lap van. Kártyahúzáskor ebből is választhatsz egyet, és a helye azonnal feltöltődik. Minden forduló végén a legrégebbi lap kikerül, így a jó lapokért nem érdemes sokáig várni.</p>
+
+  <h3>Béke- és háborús pakli</h3>
+  <p>Amikor először köttetik béke, a <b>békepaklit</b> belekeverjük a húzópakliba. Amikor először tör ki háború, a <b>háborús paklit</b>. Onnantól ezek a lapok is előkerülhetnek: a béke kereskedelmi és közösségi küldetéseket hoz, a háború ágyút, Gatlingot, Hadifestéket és harci küldetéseket.</p>
+
+  <h3>Speciális küldetések</h3>
+  <p>Karakterenként külön, titkos küldetések, mindkét oldalra (A és B). Csak az éppen aktív oldal küldetései teljesíthetők. Feltételeik különlegesek, és több pontot érnek (általában 4–6 GYP).</p>
+
+  <h3>Eseménylapok</h3>
+  <p>Minden forduló végén felfordul egy esemény. Lehet háborús ok egy helyszínen, bizalomváltozás, banditák, préritűz, foglyok, vagy egy <b>legendás állat</b> megjelenése (8. fejezet).</p>
+</section>
+
+<!-- ============ PRÓBÁK, HARC, SEBEK ============ -->
+<section class="page">
+  <h2>8. Próbák, harc és sebek</h2>
+  <div class="box"><b>Minden próba így működik:</b> egy kocka + a szinted (fegyver vagy bányász) + bónusz ≥ célszám. Legendás fegyverrel két kockával dobsz, és a jobbikat veszed.</div>
+
+  <h3>Párbaj (1 akció)</h3>
+  <p>Kihívhatsz egy veled egy mezőn álló karaktert, ha nem sebesült és nem fogoly. Mindketten dobtok: kocka + fegyverszint. A nagyobb nyer, és elvesz a vesztestől <b>1 aranyat</b>, ha nincs, <b>1 prémet</b>. A vesztes <b>1 sebet</b> kap. Döntetlennél nem történik semmi. <b>Háborúban</b> a győztes +1 GYP-t is kap.</p>
+
+  <h3>Támadás egy közösség ellen (csak háborúban, 1 akció)</h3>
+  <p>Ott támadsz, ahol állsz. Siker, ha <b>kocka + fegyverszint (+1, ha van ágyúd) ≥ 3 + a közösség katonai értéke</b>.</p>
+  <table>
+    <tr><th>Közösség</th><th class="num">Katonai érték</th><th class="num">Kell</th><th class="num">Győzelemért</th></tr>
+    <tr><td>Helldorf</td><td class="num">2</td><td class="num">5</td><td class="num">1 GYP</td></tr>
+    <tr><td>Apacsok · Komancsok</td><td class="num">4</td><td class="num">7</td><td class="num">2 GYP</td></tr>
+    <tr><td>Kiowák</td><td class="num">5</td><td class="num">8</td><td class="num">2 GYP</td></tr>
+    <tr><td>Fort Union</td><td class="num">6</td><td class="num">9</td><td class="num">3 GYP</td></tr>
+  </table>
+  <p>A megtámadott közösség bizalma mindenképp <b>−1</b>. Vereségnél sebet kapsz. Egy közösséget háborúnként csak egyszer lehet legyőzni. A saját közösségedet nem támadhatod: Winnetou, Klekih-petra, Nscho-tschi és Old Shatterhand az Apacsokat, Merril Fort Uniont, Tangua a Kiowákat nem.</p>
+
+  <h3>Banditák</h3>
+  <p>Esemény hozza őket a térképre: minden bandita-lap egy új bandita-jelölőt tesz le, így egyszerre több banda is lehet. Addig maradnak, amíg valaki el nem kergeti őket. Elkergetés (1 akció): kocka + fegyverszint (+1 ágyú) ≥ 6. Siker: <b>+1 GYP, Helldorf +1</b>. Kudarc: seb. Amíg a Vasparipa vonalán vannak, nem lehet vonattal utazni.</p>
+
+  <h3>Legendás állatok</h3>
+  <p>Öt legendás állat jelenhet meg esemény útján. Egyszerre csak egy lehet a térképen, az újabb kiszorítja a régit. Addig maradnak, amíg valaki el nem ejti őket. Elejtés (1 akció): kocka + fegyverszint ≥ 6, és 1-es dobásnál sebet kapsz. Mindegyikért <b>trófea</b> jár, ezen felül:</p>
+  <ul>
+    <li><b>Öreg Efraim</b> (grizzly, Vadászterület): +3 GYP, +3 prém, Helldorf +1. Amíg él, a Vadászterületen nem lehet vadászni.</li>
+    <li><b>Fekete párduc</b> (Kanyon): Helldorf +1.</li>
+    <li><b>Sziklasas</b> (Pecos-gázló): Apacsok +1.</li>
+    <li><b>Vén bölénybika</b> (Vadászterület): +3 prém.</li>
+    <li><b>Fehér bölény</b> (Tanácskozás tisztása): szent állat. Elejthető, de nem ajánlott: <b>minden indián közösség bizalma −1</b>.</li>
+  </ul>
+  <h3>Eseménypakli összeállítása</h3>
+  <p>Az eseménylapok kategóriánként külön kis paklikban vannak. Játék előtt mindegyikből annyit húzz vakon, amennyit a táblázat mutat, a többi lapot tedd vissza a dobozba. A kihúzott lapokat keverd össze: ez a játék eseménypaklija. Így minden játékban más történetek jönnek, a béke és a háború esélye mégis ugyanaz marad.</p>
+  <table>
+    <tr><th>Kategória</th><th>2–3 játékos (24 lap)</th><th>4–6 játékos (20 lap)</th></tr>
+    <tr><td>Legendás állat</td><td>5</td><td>4</td></tr>
+    <tr><td>Háborús ok</td><td>6</td><td>5</td></tr>
+    <tr><td>Banditák</td><td>4</td><td>3</td></tr>
+    <tr><td>Foglyok</td><td>1</td><td>1</td></tr>
+    <tr><td>Ostrom</td><td>1</td><td>1</td></tr>
+    <tr><td>Bizalomépítő</td><td>5</td><td>4</td></tr>
+    <tr><td>Egyéb (vasút, természet)</td><td>2</td><td>2</td></tr>
+  </table>
+  <p class="tip">2–3 játékosnál a játék legfeljebb 24, 4–6 játékosnál legfeljebb 20 fordulóig tart, ezért ennyi lap mindig elég.</p>
+  <h3>Az eseménylap</h3>
+  <p>Minden eseménylapon van egy cím, egy rövid hangulatszöveg, egy <b>naplószám</b> és a hatás. A naplószám a Prérinaplóban egy rövid, első személyű bejegyzésre utal, amelyet a lap felfordításakor fel lehet olvasni.</p>
+  <p class="tip">A trófea önmagában nem ér pontot. Old Shatterhand „Trófeafal” küldetése 3 trófeáért ad pontot.</p>
+
+  <h3>Sebek, kidőlés, fogság</h3>
+  <ul>
+    <li>Sebet párbaj, harc, csapda, vad és esemény okozhat. Gyógyulni lehet az <b>Apacs puebloban</b>, kártyával (Kötszer, Gyógyír), vagy <b>Nscho-tschinál</b>.</li>
+    <li>A <b>3. sebnél kidőlsz</b>: a sebeid lekerülnek, és az <b>Apacs puebloban</b> ébredsz.</li>
+    <li>Winnetou, Nscho-tschi és Klekih-petra az apacsok közé tartozik, őket ápolják: a következő körükben csak 1 akciójuk van.</li>
+    <li>Mindenki más <b>fogoly</b> lesz. A köre elején 2 nyersanyagért kiválthatja magát, vagy dob: 5–6 megszökik, különben kimarad a köre, és a következőben szabad.</li>
+  </ul>
+</section>
+
+<!-- ============ BIZALOM, BÉKE, HÁBORÚ ============ -->
+<section class="page">
+  <h2>9. Bizalom, béke és háború</h2>
+  <div class="cols">
+    <div class="box"><h3>Bizalom</h3><p>Minden közösség bizalma −5 és +5 között mozog. Küldetések, ajándékok, képességek és események változtatják. A bizalom közös: nem a tiéd, hanem a prérié.</p></div>
+    <div class="box"><h3>Feszültség</h3><p>Az öt bizalom <b>összege</b>. Ha <b>+8</b> vagy több, köthető béke. Ha <b>−4</b> vagy kevesebb, és van háborús ok a térképen, kitör a háború.</p></div>
+  </div>
+
+  <h3>A három szövetségi állapot</h3>
+  <table>
+    <tr><th style="width:18%">Állapot</th><th>Mikor</th><th>Mi változik</th></tr>
+    <tr><td><b>Tűzszünet</b></td><td>A játék elején.</td><td>Semleges állapot. A háborús okok a forduló végén sárgáról pirosra fordulnak.</td></tr>
+    <tr><td><b>Háború</b></td><td>Forduló végén: van a térképen <b>piros</b> háborús ok, <b>vagy</b> van háborús ok és a feszültség −4 vagy rosszabb.</td><td>A háborús okok lekerülnek, és aki lerakta őket, okonként <b>+2 GYP</b>-t kap. A háborús pakli bekerül. A karakterek oldalt váltanak. Lehet közösséget támadni, a párbaj +1 GYP-t ér, és a sínépítés 1 arannyal drágább.</td></tr>
+    <tr><td><b>Béke</b></td><td>Egy békepipás karakter 1 akcióval elszívja a pipát, ha a feszültség <b>legalább +8</b>, és <b>legalább 3 közösség bizalma pozitív</b>.</td><td>Minden háborús ok lekerül. A békepakli bekerül, a karakterek oldalt váltanak. Béke idején a háborús okok nem fordulnak pirosra.</td></tr>
+  </table>
+  <p>Mindkét váltáskor (háború kitörésekor és békekötéskor) mindenki Tábortüze újra ég.</p>
+
+  <h3>Háborús ok</h3>
+  <p>Események, küldetések és Tangua hozzák a térképre. A jelölő kétoldalú: <b>sárga (friss)</b> oldallal kerül le, és a forduló végén <b>pirosra</b> fordul. Ha egy piros háborús okot a következő forduló végéig senki nem vesz le, kitör a háború. Így mindig van legalább egy teljes forduló a levételre. <b>Levétel</b> (1 akció, ott, ahol áll): ha közösségnél van, annak bizalma +1. A jutalom karakterenként más:</p>
+  <table>
+    <tr><th>Ki veszi le</th><th>Jutalom</th></tr>
+    <tr><td>Winnetou, Nscho-tschi, Klekih-petra, Merril</td><td>+1 GYP</td></tr>
+    <tr><td>Old Shatterhand, Sam Hawkens</td><td>+1 lap (kiderítik, ki rakta oda)</td></tr>
+    <tr><td>Santer</td><td>+1 arany (eladja az információt)</td></tr>
+    <tr><td>Tangua</td><td>Haditollnak teszi el (11. fejezet)</td></tr>
+  </table>
+
+  <h3>Az A és a B oldal</h3>
+  <p>A karakterek többségének két oldala van, és a szövetségi állapot dönti el, melyik él. <b>Winnetou, Merril, Klekih-petra és Nscho-tschi:</b> béke és tűzszünet idején A, háborúban B. <b>Santer és Tangua:</b> tűzszünetben és háborúban A, békében B. <b>Old Shatterhand és Sam Hawkens</b> mindig ugyanaz marad. Oldalváltáskor a képességek és a teljesíthető speciális küldetések is változnak.</p>
+  <div class="box green"><b>Tárgyalás-token:</b> Winnetou rakja le tárgyaláskor (3 darab van). A következő bizalomvesztésből 1-et felfog az adott közösségnél, aztán lekerül. Tangua rajtaütéseinek ez a célpontja.</div>
+</section>
+
+<!-- ============ VASPARIPA + SANTER ============ -->
+<section class="page">
+  <h2>10. A Vasparipa</h2>
+  <p>A vasút <b>Echo-Cannonból</b> indul, és az indián föld felé épül. Bármelyik irányba építhető, de zónánként 2 szakasz jön: előbb <b>2 a telepes területen</b>, aztán <b>2 a határvidéken</b>, végül <b>2 az indián földön</b>. Összesen 6 szakasz van.</p>
+  <ul>
+    <li><b>Sínépítés</b> (ingyenes lépés, a vonal bármelyik állomásán): <b>2 arany</b> (Dinamittal 1, háborúban +1) → 1 új szakasz és <b>+2 GYP</b>. Winnetou és Tangua nem épít vasutat.</li>
+    <li>Minden indián földre érő szakasz: <b>Apacsok −1</b>. Ha a vonal eléri az Apacs pueblót: háborús ok.</li>
+    <li><b>Vonatozás:</b> ha a vonalon állsz, 1 utazás-akcióért bármelyik másik állomására eljuthatsz. Banditák a vonalon megállítják a vonatot.</li>
+  </ul>
+
+  <h2 style="margin-top:6mm">Santer jelölői és a nyomolvasás</h2>
+  <p>Santernek 8 jelölője van, amelyek lefordítva kerülnek a térképre: 2 <b>Rablás (lap)</b>, 2 <b>Rablás (nyersanyag)</b>, 2 <b>Csapda</b>, 1 <b>Megvesztegetés</b>, 1 <b>Emberrablás</b>.</p>
+  <ul>
+    <li><b>Les</b> (1 akció, körönként egyszer): Santer egy jelölőt rak a saját mezőjére vagy egy szomszédosra. Nem teheti olyan mezőre, ahol már van jelölő vagy Merril-járőr.</li>
+    <li>Aki <b>belelép</b>, felfordítja, és elszenvedi a hatását. A Rablás (lap) során Santer elvesz tőle egy véletlen lapot. A Rablás (nyersanyag) 1 aranyat visz, ha nincs, 1 prémet. A Csapda 1 sebet okoz. A Megvesztegetésnél 1 lapot el kell dobni. Az Emberrablás a Kiowa faluba viszi a karaktert. Santer <b>+1 GYP</b>-t kap, és a jelölő visszakerül hozzá.</li>
+    <li><b>Tipp:</b> aki Santer jelölőjére lép, mielőtt felfordítja, megtippeli, mi van alatta. Ha eltalálja, a jelölő nem hat rá, Santer nem kap pontot, és a jelölő visszakerül Santerhez. <b>Nyomolvasók</b> (Winnetou, Old Shatterhand, Sam Hawkens) 2 típust mondhatnak.</li>
+    <li><b>Merril</b> ingyen leveszi a jelölőt, amelyre rálép. 1 akcióért járőrt is küldhet: egy legfeljebb 1 mezőnyire lévő jelölőt levesz, és a helyére járőr kerül, ahová Santer nem tehet új jelölőt. Egyszerre legfeljebb 2 járőr lehet kint. Az így levett jelölők nem kerülnek vissza Santerhez.</li>
+  </ul>
+
+  <h3>Rejtett mozgás</h3>
+  <p>Merril kivételével minden karakter rejtetten mozog. A bábu nincs a táblán, csak <b>3 talpnyom</b>: az utolsó 3 mező, amelyen járt, sorrend nélkül. A karakter ezek egyikén áll. Ha valaki olyan mezőre lép, ahol a talpad van, megkérdezheti: „itt vagy?”, és őszintén felelsz.</p>
+  <ul>
+    <li><b>Titkos úticél:</b> mindenki (Merril kivételével) célkorongon titokban kitűz egy helyszínt. <b>Oda kötelező eljutnod</b>, csak utána választasz újat (bármely más mezőt). Útközben bármit csinálhatsz.</li>
+    <li><b>Célállomás-tipp:</b> ha olyan mezőre lépsz, ahol más talpnyoma van, megtippelheted az úticélját, minden ilyen nyomra. Jó tipp: 1 lap, és a cél lelepleződik (a gazdája ingyen újat választhat). Rossz tipp: semmi.</li>
+    <li><b>Nyomolvasók</b> (Winnetou, Old Shatterhand, Sam Hawkens): jó tippre 2 lapot, rossz tippre is 1 lapot húznak.</li>
+  </ul>
+</section>
+
+<!-- ============ KARAKTEREK ============ -->
+<section class="page">
+  <h2>11. A karakterek</h2>
+  <p class="small">A kezdőhely mellett zárójelben a kezdő nyersanyag áll. A „játék vége” sor azt mutatja, mennyi GYP jár a játék végi szövetségi állapot szerint.</p>
+  <div class="chars">
+    <div class="ch"><h3>Winnetou <span class="tag">indián</span></h3>
+      <div class="meta">Apacs pueblo (2 prém) · A: béke és tűzszünet · B: háború · nyomvadász</div>
+      <p><b>Tárgyalás</b> (1 akció, fordulónként egyszer, közösségnél, nem háborúban): bizalom +1 és 1 lap. Ha a bizalom ettől negatívból 0-ra emelkedik, +1 GYP. Tárgyalás-tokent rak le. <b>Békeszavak</b>: 8 tárgyalásért 5 GYP.</p>
+      <p><b>Vérszövetség:</b> egy mezőn egy másik karakterrel (a 3. fordulótól, Old Shatterhanddel bármikor) vértestvérek lehetnek. Ha ezután a vértestvére növeli egy indián közösség bizalmát, Winnetou +1 GYP-t kap.</p>
+      <p>Mindig nála a <b>békepipa</b>. Nyomolvasás.</p>
+      <p><b>Játék vége:</b> béke +2.</p></div>
+    <div class="ch"><h3>Old Shatterhand <span class="tag b">sápadtarcú</span></h3>
+      <div class="meta">Echo-Cannon (2 arany, 1 prém) · nincs oldala · nyomvadász</div>
+      <p><b>Vasököl</b> (ingyenes, körönként egyszer, bármikor a körében): egy vele egy mezőn álló karaktertől elvesz 1 lapot, vagy megsebzi.</p>
+      <p>Speciális küldetései vadászathoz, legendás állatokhoz és trófeákhoz kötődnek (<b>Trófeafal</b>: 3 trófea). Nyomolvasás.</p>
+      <p><b>Játék vége:</b> béke +1, tűzszünet +1.</p></div>
+    <div class="ch"><h3>Santer <span class="tag b">sápadtarcú</span></h3>
+      <div class="meta">Helldorf (2 arany, 1 prém) · A: tűzszünet és háború · B: béke</div>
+      <p><b>Les</b> (1 akció, körönként egyszer): jelölőt rak le (10. fejezet). Ha valaki belelép, +1 GYP.</p>
+      <p>Ha az Apacs puebloba vagy a Kiowa faluba lép, az ottani bizalom −1. Küldetései: rablás, csempészet, a Henry-karabély, és a Vasparipa „szerződés ellenére” (a játék végén 2, 4 vagy 6 GYP aszerint, meddig jutott a vasút).</p>
+      <p><b>Játék vége:</b> tűzszünet +1, háború +2.</p></div>
+    <div class="ch"><h3>Merril ezredes <span class="tag b">sápadtarcú</span></h3>
+      <div class="meta">Fort Union (2 arany, 1 prém) · A: béke és tűzszünet · B: háború · nyíltan mozog</div>
+      <p><b>Járőr</b> (1 akció): egy legfeljebb 1 mezőnyire lévő Santer-jelölőt levesz, a helyére járőr kerül. Amelyik jelölőre rálép, azt ingyen leveszi.</p>
+      <p>Az A oldalon nála a <b>békepipa</b>. Háborúban eladhatja az ágyúját (3 arany). Küldetései: banditajárőr, a fort védelme, felmentés.</p>
+      <p><b>Játék vége:</b> béke +1, háború +1.</p></div>
+    <div class="ch"><h3>Tangua <span class="tag">indián</span></h3>
+      <div class="meta">Kiowa falu (2 prém) · A: tűzszünet és háború · B: béke</div>
+      <p><b>Uszítás</b> (A oldal, 1 akció, körönként egyszer, indián falunál): bizalom −1, +1 lap és 1 <b>haditoll</b>. Ha a bizalom ettől 0 alá esik, +1 GYP. <b>Haditollak</b>: 8 uszításért pont.</p>
+      <p><b>3 haditoll</b> és negatív feszültség esetén ingyen háborús okot rakhat oda, ahol áll. Neki nem kell kiowa vámot fizetnie, sőt a vám őt illeti. Ha Fort Unionba lép, a fort bizalma −1. <b>Rajtaütés</b>: tárgyalás-tokenes közösség ellen, a védelem −1-gyel; nagy győzelemnél <b>vérengzés</b> (a bizalom összeomlik, Tangua −1 GYP).</p>
+      <p><b>Játék vége:</b> háború +2.</p></div>
+    <div class="ch"><h3>Klekih-petra <span class="tag k">két világ között</span></h3>
+      <div class="meta">Helldorf (2 arany, 1 prém) · A: béke és tűzszünet · B: háború</div>
+      <p><b>Tanítás</b> (1 akció, közösségenként egyszer): bizalom +1, és ez a közösség többé nem eshet 0 alá. A 2. tanítástól +1 lap, a 3.-nál +2 GYP, az 5.-nél +3 GYP.</p>
+      <p>Az A oldalon nála a <b>békepipa</b>. <b>A golyó útjába</b> (B): átvesz 2 sebet egy legalább 2 sebes karaktertől (6 GYP), az Apacs puebloban ébred, és kihagy egy kört.</p>
+      <p><b>Játék vége:</b> béke +2.</p></div>
+    <div class="ch"><h3>Nscho-tschi <span class="tag">indián</span></h3>
+      <div class="meta">Tanácskozás tisztása (2 prém) · A: béke és tűzszünet · B: háború</div>
+      <p><b>Gyógynövény:</b> érkezéskor 1-et begyűjt onnan, ahol 🌿 van (legfeljebb 6 lehet nála). <b>Gyógyítás</b> (1 akció, 1 gyógynövény): egy másik karakter sebe −1, és Nscho-tschi +1 GYP-t kap. A 3. gyógyítástól 2 sebet gyógyít.</p>
+      <p><b>Gyógyszer:</b> a Kereskedőállomáson 2 gyógynövény = 2 GYP. Az A oldalon nála a <b>békepipa</b>.</p>
+      <p><b>Játék vége:</b> béke +2.</p></div>
+    <div class="ch"><h3>Sam Hawkens <span class="tag b">sápadtarcú</span></h3>
+      <div class="meta">Vadászterület (2 arany, 1 prém) · nincs oldala</div>
+      <p><b>Mentor:</b> +1 GYP, ha valaki vele egy mezőn küldetést teljesít. <b>Prémvadász:</b> vadászatnál +1 prém. Mary (öszvér) és Liddy (puska) olcsóbb neki. Nyomolvasás.</p>
+      <p>Küldetései: Mary befogása (Ranch), Liddy, kincstérkép, zöldfülű kiképzése.</p>
+      <p><b>Játék vége:</b> tűzszünet +1, háború +1.</p></div>
+  </div>
+</section>
+
+<!-- ============ JÁTÉK VÉGE + TESZT ============ -->
+<section class="page">
+  <h2>12. A játék vége</h2>
+  <p>A játék egy forduló végén ér véget, ha valakinek legalább <b>25 GYP</b>-je van (2–3 játékosnál <b>30 GYP</b>), vagy ha letelt a 20. forduló (2–3 játékosnál a 24.). Ezután:</p>
+  <ol>
+    <li>Minden <b>legendás fegyver +2 GYP</b>.</li>
+    <li><b>Szövetségi bónusz</b> a játék végi állapot szerint (lásd a karakterlapokat).</li>
+    <li>Az esetleges <b>játék végi speciális küldetések</b>, például Santer „Szerződés ellenére” küldetése.</li>
+  </ol>
+  <p>A legtöbb GYP-vel rendelkező játékos nyer. Döntetlen megengedett.</p>
+
+  <table>
+    <tr><th>Karakter</th><th class="num">Béke</th><th class="num">Tűzszünet</th><th class="num">Háború</th></tr>
+    <tr><td>Winnetou · Nscho-tschi · Klekih-petra</td><td class="num">+2</td><td class="num">–</td><td class="num">–</td></tr>
+    <tr><td>Merril</td><td class="num">+1</td><td class="num">–</td><td class="num">+1</td></tr>
+    <tr><td>Old Shatterhand</td><td class="num">+1</td><td class="num">+1</td><td class="num">–</td></tr>
+    <tr><td>Sam Hawkens</td><td class="num">–</td><td class="num">+1</td><td class="num">+1</td></tr>
+    <tr><td>Santer</td><td class="num">–</td><td class="num">+1</td><td class="num">+2</td></tr>
+    <tr><td>Tangua</td><td class="num">–</td><td class="num">–</td><td class="num">+2</td></tr>
+  </table>
+
+  <h2 style="margin-top:6mm">A tesztváltozatról</h2>
+  <p>Ez a szabálykönyv a játék jelenlegi állapotát írja le. A szabályokat a böngészős tesztjáték is így használja. Ami még biztosan változni fog:</p>
+  <ul>
+    <li><b>A harc módszere:</b> a kocka helyett papíron, pöckölős harc jöhet. A tesztjátékban mindkettő kipróbálható lesz.</li>
+    <li><b>Célállomás-tippelés:</b> tesztelés alatt, lehet, hogy egyszerűsödik.</li>
+    <li>Egyes karakterek egyensúlya (Santer kis létszámnál, Tangua, a Vasököl nagy létszámnál), és néhány speciális küldetés.</li>
+    <li>A lapok végleges szövege és grafikája.</li>
+  </ul>
+  <div class="box blue"><h3>Ajánlott felállások</h3><p style="margin:0">Az izgalmas játékhoz keverjétek a béke- és a háborúpárti karaktereket. Ha Santer játszik, jó, ha Merril vagy egy nyomvadász is ott van. A végleges ajánlásokat a tesztek után ide írjuk.</p></div>
+  <div class="box green"><h3>Visszajelzés</h3><p style="margin:0">Tesztjáték közben a <b>TESZTJEGYZET</b> mezőbe írjatok minden furcsaságot. Mi volt unalmas, mi volt érthetetlen, mi volt túl erős? A játék végén másoljátok ki a naplót.</p></div>
+</section>
+
+<!-- ============ GYORS ÖSSZEFOGLALÓ ============ -->
+<section class="page">
+  <div class="ref">
+    <h2>Gyors összefoglaló</h2>
+    <p class="tip">Ezt az oldalat nyomtasd ki, és tedd a játékosok elé.</p>
+    <div class="cols">
+      <div><h3>A köröd: 2 akció</h3>
+        <ul><li>Utazás (szomszéd mező; Nugget-tsil 2; ló: 2 mező; vonat: bármely állomás)</li><li>Kártyahúzás lakott helyen: 1 a nyílt sorból vagy 2 vakon</li><li>Küldetés vagy eszköz kijátszása a jelölt helyen</li><li>Speciális küldetés</li><li>Vadászat, bányászat, legendás állat</li><li>Háborús ok levétele</li><li>Párbaj, támadás (háborúban), banditák</li><li>Képesség, békepipa</li></ul></div>
+      <div><h3>Ingyen</h3>
+        <ul><li>Ajándék: 1 prém (indián) / 1 arany (telepes) → bizalom +1</li><li>Csere, vásárlás, sínépítés</li><li>Tábortűz: +1 akció (egyszer; háborúnál és békénél újra ég)</li></ul>
+        <h3>Próba</h3>
+        <p>kocka + szint ≥ cél. Legendás fegyver: 2 kocka, a jobbik.</p>
+        <p><b>Harc:</b> kocka + fegyver (+1 ágyú) ≥ 3 + katonai érték.<br><b>Vad:</b> nyúl 3 · szarvas 6 · bölény 6 · legendás 6.<br><b>Bánya:</b> por 3 · rög 5 · telér 7.</p></div>
+      <div><h3>Forduló vége</h3>
+        <ol><li>Háború, ha van piros háborús ok, vagy a feszültség ≤ −4</li><li>Sárga háborús okok → piros (béke idején nem)</li><li>Esemény</li><li>A nyílt sor első lapja ki, új be</li><li>Célpont (25 / 30 GYP)? Vége</li></ol></div>
+      <div><h3>Béke</h3>
+        <p>Békepipa (1 akció), ha a feszültség ≥ +8 és legalább 3 közösség pozitív. Minden háborús ok lekerül.</p>
+        <h3>Sebek</h3>
+        <p>3 seb = kidőlés: Apacs pueblo. Az apacsok közé tartozókat ápolják (1 akció a következő körben), a többiek foglyok (2 nyersanyag, vagy dobás 5–6).</p>
+        <h3>Játék vége</h3>
+        <p>Legendás fegyver +2, szövetségi bónusz.</p></div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

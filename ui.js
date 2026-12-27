@@ -1,0 +1,604 @@
+// Winnetou tesztjáték – felület. A szabálymotor az engine.js (a szimulátorból).
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ALL = Object.keys(CH);
+const COLOR = { W: '#1f7a6b', OS: '#2b5fa8', S: '#5a5a5a', M: '#6b4fa0', T: '#b3261e', K: '#8a6a44', N: '#d0782a', SH: '#7d8420' };
+const INI = { W: 'W', OS: 'OS', S: 'S', M: 'M', T: 'T', K: 'K', N: 'N', SH: 'SH' };
+const POS = { apacs: [150, 140], nugget: [60, 330], pecos: [210, 390], tisztas: [330, 250], kiowa: [330, 510], komancs: [480, 90], vadasz: [500, 310],
+  helldorf: [650, 200], kanyon: [560, 530], fort: [790, 80], bolt: [800, 300], echo: [935, 190], ranch: [840, 515] };
+const RES = { ar: 'arany', pr: 'prém', el: 'élelem', card: 'lap eldobása' };
+const STATE = { tuz: 'Tűzszünet', beke: 'Béke', haboru: 'Háború' };
+const SIDE = { A: 'A oldal', B: 'B oldal', X: 'egyoldalas' };
+let speed = 450, H = null, waiting = null, over = false, GID = 0;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const costTxt = k => Object.keys(k || {}).filter(r => k[r]).map(r => `${k[r]} ${RES[r]}`).join(', ') || 'ingyenes';
+const human = () => G && G.players.find(p => isMe(p));
+const activeSpecs = p => p.specs.filter(s => !s.done && (s.side === 'X' || s.side === p.side));
+
+// ---------- beállítás ----------
+function fillSetup() {
+  $('me').innerHTML = ALL.map(c => `<option value="${c}">${CH[c].nev}</option>`).join('');
+  $('seed').value = Math.floor(Math.random() * 900000) + 100000;
+  slots();
+}
+function slots() {
+  const n = +$('n').value; let h = '';
+  for (let i = 1; i < n; i++) h += `<div class="slot"><span>${i}. játékos</span><select id="ai${i}"><option value="">Véletlen</option>${ALL.map(c => `<option value="${c}">${CH[c].nev}</option>`).join('')}</select><label style="white-space:nowrap;font-weight:400"><input type="checkbox" id="hu${i}"> ember</label></div>`;
+  $('slots').innerHTML = h;
+}
+$('n').addEventListener('change', slots);
+
+async function startGame() {
+  const n = +$('n').value, me = $('me').value; const want = [], hum = [];
+  for (let i = 1; i < n; i++) { want.push($('ai' + i).value); hum.push($('hu' + i).checked); }
+  const chosen = [me, ...want.filter(Boolean)];
+  if (new Set(chosen).size !== chosen.length) { ask('Ütközés', 'Minden karakter csak egyszer szerepelhet. Válassz különbözőket, vagy állítsd „Véletlen”-re.', [{ l: 'Rendben', v: 1 }]); return; }
+  SEED = parseInt($('seed').value) || 12345; WAR_AGE = 2; OPT = ''; speed = +$('sp').value;
+  const free = shuffle(ALL.filter(c => !chosen.includes(c)));
+  const ais = want.map(w => w || free.shift());
+  const order = shuffle([me, ...ais]);
+  G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
+    mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
+    story: buildStory(order.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], showHidden: $('sh').checked, lastEvent: null };
+  const humans = [me, ...ais.filter((c, i) => hum[i])];
+  order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
+  if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
+  for (let i = 0; i < 6; i++) G.row.push(drawCard());
+  G.players.forEach(p => { for (let i = 0; i < 3; i++) addHand(p, drawCard());
+    const pool = shuffle(SPECS[p.ch].filter(s => (s.side === p.side || s.side === 'X') && !['TUsz', 'WTar'].includes(s.id))).slice(0, 3); keepTwo(p, pool);
+    { const uid = { T: 'TUsz', W: 'WTar' }[p.ch]; if (uid) { const u = SPECS[p.ch].find(s => s.id === uid); p.specs.push({ id: u.id, side: u.side, g: u.g, def: u, done: false }); } } p.drewSide[p.side] = true; });
+  G.startedAt = Date.now(); G.saveId = G.startedAt + '-' + SEED; G.turnIdx = 0; G.roundOn = false;
+  mpLeave();
+  if (humans.length > 1) { // többjátékos parti
+    const code = genCode();
+    try { if (!inClaude()) { P2P.leave(); await P2P.host(code); } await mpConnect(code); } catch (e) { MP = null; ask('Többjátékos parti', 'A közös tároló most nem érhető el, ezért a parti nem indítható. Próbáld újra kicsit később, vagy játssz a gép ellen.', [{ l: 'Rendben', v: 1 }]); return; }
+    const mine = G.players.find(p => p.ch === me); await claimSeat(mine.id); MP.owners[mine.id] = { pid: mine.id, cid: CID, name: myName() };
+    G.mpCode = code; G.saveId = 'parti-' + code; G.driver = CID;
+  }
+  over = false; GID++; $("setup").hidden = true; $('game').hidden = false;
+  log(`Új játék (mag ${SEED}). Sorrend: ${G.players.map(nm).join(', ')}.`, 'big');
+  if (MP) { await pushState(); showInvite(); }
+  loop();
+}
+$('start').addEventListener('click', startGame);
+$('restart').addEventListener('click', () => { over = true; mpLeave(); if (waiting) { const w = waiting; waiting = null; w({ type: 'quit' }); } saveNow(); $('game').hidden = true; $('setup').hidden = false; setTimeout(listSaved, 1500); $('seed').value = Math.floor(Math.random() * 900000) + 100000; closeModal(); });
+
+// ---------- többjátékos parti (Dave, 2026-12-21) ----------
+const ARTIFACT_URL = 'https://claude.ai/artifact/PnnidZGsKVNnka6iYAuzwc';
+const CID = (() => { const mk = () => Math.random().toString(36).slice(2, 10); try { let c = localStorage.getItem('winnetou-cid'); if (!c) { c = mk(); localStorage.setItem('winnetou-cid', c); } return c; } catch (e) { return mk(); } })();
+let MP = null;
+function myName() { const v = ($('myname') && $('myname').value.trim()) || ''; try { if (v) localStorage.setItem('winnetou-nev', v); } catch (e) {} return v || 'Játékos'; }
+try { const v = localStorage.getItem('winnetou-nev'); if (v && $('myname')) $('myname').value = v; } catch (e) {}
+function isMe(p) { return !!p.human && (!MP || !!(MP.owners[p.id] && MP.owners[p.id].cid === CID)); }
+window.isMeHook = isMe;
+window.playerTag = p => !MP ? ' (te)' : ` (${(MP.owners[p.id] && MP.owners[p.id].name) || 'meghívott'})`;
+function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = 'W'; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+const cardKey = c => `${c.k}|${c.n}|${(c.loc || []).join(',')}|${c.tag || ''}`;
+let REG = null, SPM = null;
+function registry() { if (REG) return; const s = SEED; REG = {}; [...baseDeck(), ...peaceDeck(), ...warDeck()].forEach(c => { REG[cardKey(c)] = c; }); SPM = {}; Object.values(SPECS).forEach(a => a.forEach(d => { SPM[d.id] = d; })); SEED = s; }
+function ser() { registry(); G._seed = SEED; G._wa = WAR_AGE;
+  return JSON.stringify(G, (k, v) => { if (k === 'cur') return undefined; if (v instanceof Set) return { _set: [...v] };
+    if (v && typeof v === 'object' && typeof v.n === 'string' && (v.k === 'm' || v.k === 'e')) return { _c: cardKey(v) };
+    if (v && typeof v === 'object' && typeof v.nev === 'string' && typeof v.ok === 'function') return { _sp: v.id }; return v; }); }
+function deser(s) { registry(); const g = JSON.parse(s, (k, v) => { if (v && typeof v === 'object') { if (v._set) return new Set(v._set); if (v._c) return REG[v._c]; if (v._sp) return SPM[v._sp]; } return v; });
+  if (!g.bandits) g.bandits = g.bandit ? [g.bandit] : []; g.story = (g.story || []).filter(i => i < STORY.length); g.cur = g.players[g.turnIdx || 0]; return g; }
+function adopt(st) { G = deser(st); SEED = G._seed; WAR_AGE = G._wa || 3; }
+async function mpConnect(code) { const db = await getMpDb(); if (!db) throw new Error('nodb');
+  MP = { code, ver: 0, owners: {}, notes: [], unsub: [], wake: null, finalShown: false, masSeen: '' };
+  MP.unsub.push(db.doc('partik/' + code).onSnapshot(s => { if (!MP || !s.exists) return; const d = s.data(); if (d.ver <= MP.ver) return; MP.ver = d.ver; if (d.writer === CID) return;
+    adopt(d.st); if (!$('game').hidden) { render(); remoteMassacre(); if (G.over) showFinal(); } wakeUp(); }, () => mpNote('A kapcsolat a partival megszakadt. Töltsd újra az oldalt, és csatlakozz újra a kóddal.')));
+  MP.unsub.push(db.collection('partik/' + code + '/helyek').onSnapshot(q => { if (!MP) return; MP.owners = {}; q.docs.forEach(d => { const x = d.data(); MP.owners[x.pid] = x; }); if (G && !$('game').hidden) render(); wakeUp(); }, () => {}));
+  MP.unsub.push(db.collection('partik/' + code + '/jegyzetek').onSnapshot(q => { if (!MP) return; MP.notes = q.docs.map(d => d.data()).sort((a, b) => a.t - b.t); if (G && !$('game').hidden) drawLog(); scheduleSave(); }, () => {}));
+}
+function mpLeave() { if (MP) { MP.unsub.forEach(u => { try { u(); } catch (e) {} }); const w = MP.wake; MP = null; if (w) w(); } $('mpbar').hidden = true; }
+function wakeUp() { if (MP && MP.wake) { const w = MP.wake; MP.wake = null; w(); } }
+const waitRemote = () => new Promise(r => { MP.wake = r; });
+function mpNote(t) { const b = $('mpmsg'); if (b) b.textContent = t; }
+async function pushState() { if (!MP) return; const db = await getMpDb(); if (!db) return; MP.ver++;
+  try { await db.doc('partik/' + MP.code).set({ st: ser(), ver: MP.ver, writer: CID, round: G.round, turn: G.turnIdx, over: !!G.over, updated: Date.now() }); mpNote(''); }
+  catch (e) { mpNote('A parti mentése nem sikerült' + (e && e.code === 'invalid_argument' ? ' (lehet, hogy nincs írási jogod: a tulajdonos ossza meg veled szerkesztőként)' : '') + '.'); } }
+async function claimSeat(pid) { const db = await getMpDb(); const ref = db.doc(`partik/${MP.code}/helyek/${pid}`);
+  try { const l = await ref.acquire({ holder: CID, ttlMs: 5000 }); if (!l.acquired) return false; const s = await ref.get(); if (s.exists && s.data().cid && s.data().cid !== CID) return false;
+    await ref.set({ pid, cid: CID, name: myName() }); return true; } catch (e) { return false; } }
+function showInvite() { if (!MP) return; $('mpbar').hidden = false; $('mpcode').textContent = MP.code; }
+$('mpcopy').addEventListener('click', () => { if (!MP) return; const t = `Winnetou tesztjáték – csatlakozz a partimhoz!\n1. Nyisd meg: ${inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]}\n2. A kezdőképernyőn írd be a neved, és a „Csatlakozás partihoz” résznél ezt a kódot: ${MP.code}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mpNote('A meghívó a vágólapra került – küldd el a barátodnak.')).catch(() => ask('Meghívó', `<textarea readonly style="width:100%;min-height:120px">${esc(t)}</textarea>`, [{ l: 'Bezárás', v: 1 }])); });
+async function joinGame() { const code = $('joincode').value.trim().toUpperCase(); if (!code) return;
+  const fail = t => ask('Csatlakozás', t, [{ l: 'Rendben', v: 1 }]);
+  if (!inClaude()) { P2P.leave(); try { await P2P.join(code); } catch (e) { P2P.leave(); return fail(`Nem sikerült kapcsolódni a „${esc(code)}” partihoz. Ellenőrizd a kódot, és hogy a parti gazdájánál nyitva van-e a játék.`); } }
+  const db = await getMpDb(); if (!db) return fail('A közös tároló nem érhető el. Be vagy jelentkezve a claude.ai-ra?');
+  let s; try { s = await db.doc('partik/' + code).get(); } catch (e) { return fail('Nem sikerült elérni a partit. Próbáld újra.'); }
+  if (!s.exists) return fail(`Nincs „${esc(code)}” kódú parti. Ellenőrizd a kódot.`);
+  mpLeave(); await mpConnect(code); const d = s.data(); MP.ver = d.ver; adopt(d.st);
+  try { const hs = await db.collection('partik/' + code + '/helyek').get(); hs.docs.forEach(x => { const y = x.data(); MP.owners[y.pid] = y; }); } catch (e) {}
+  if (!G.players.some(isMe)) { const free = G.players.filter(p => p.human && !MP.owners[p.id]);
+    if (!free.length) await fail('Minden emberi hely foglalt ebben a partiban. Nézőként követheted a játékot.');
+    else { const pid = free.length === 1 ? free[0].id : await ask('Melyik karakterrel játszol?', '<p>Válaszd ki a helyedet.</p>', free.map(p => ({ l: CH[p.ch].nev, v: p.id })));
+      if (await claimSeat(pid)) { MP.owners[pid] = { pid, cid: CID, name: myName() }; db.collection('partik/' + code + '/jegyzetek').add({ r: G.round, s: `${myName()} csatlakozott (${CH[G.players[pid].ch].nev})`, t: Date.now() }).catch(() => {}); }
+      else await fail('Ezt a helyet közben valaki elfoglalta.'); } }
+  over = false; GID++; $('setup').hidden = true; $('game').hidden = false; showInvite(); render(); loop(); }
+$('join').addEventListener('click', joinGame);
+function remoteMassacre() { if (!G.massacre) return; const k = G.massacre.r + G.massacre.node; if (MP.masSeen === k) return; MP.masSeen = k; massacrePopup(); }
+function massacrePopup() { return ask('VÉRENGZÉS', `<p>Tangua rajtaütése vérengzésbe torkollott: <b>${CNAME[G.massacre.node]}</b>. A közösség bizalma összeomlott, háborús ok került a helyszínre. Tangua −1 GYP.</p>`, [{ l: 'Tovább', v: 1 }]); }
+function waitText() { const p = G.cur; if (!p) return '<h3>Várakozás…</h3>';
+  if (MP && p.human && !isMe(p)) { const o = MP.owners[p.id];
+    return o ? `<h3>${esc(nm(p))} köre</h3><p class="note">Várj, amíg ${esc(o.name)} lép. A lépései megjelennek a naplóban és a térképen.</p>`
+      : `<h3>Várakozás a meghívott játékosra (${esc(CH[p.ch].nev)})</h3><p class="note">Küldd el neki a meghívót a fenti „Meghívó másolása” gombbal. Amint csatlakozik, folytatódik a játék.</p>`; }
+  if (MP && !p.human && G.driver !== CID) return `<h3>${esc(nm(p))} lép…</h3><p class="note">A gépi játékosokat most a másik játékos böngészője lépteti.</p><button id="takeover">Gépi körök továbbvitele (ha elakadt)</button>`;
+  return `<h3>${esc(nm(p))} lép…</h3><p class="note">A gépi játékosok lépései a naplóban jelennek meg. A rejtett mozgású karaktereket csak a lábnyomuk mutatja.</p>`; }
+function logMove(p, n) { log(MP && CH[p.ch].hidden && !G.showHidden ? `${nm(p)} rejtetten mozog` : `${nm(p)} → ${NAME[n]}`, 'me'); }
+function allLog() { const L = G.log.slice(); if (MP && MP.notes.length) { MP.notes.forEach(n => L.push({ r: n.r, s: n.s, cls: 'big' })); L.sort((a, b) => (a.r || 0) - (b.r || 0)); } return L; }
+
+// ---------- főciklus ----------
+async function loop() {
+  const id = GID; const dead = () => over || id !== GID;
+  if (!MP) { const me = human(); if (me && (me.pendingPick || me.pendingPicks)) { render(); await pickSpecs(me); } } // a játék legelején választasz speciális küldetést
+  if (G.turnIdx === undefined) { G.turnIdx = 0; G.roundOn = false; }
+  while (!dead()) {
+    if (G.over) { showFinal(); return; }
+    const p0 = G.players[G.turnIdx];
+    if (MP && !(p0.human ? isMe(p0) : G.driver === CID)) { G.cur = p0; render(); await waitRemote(); continue; }
+    if (G.turnIdx === 0 && !G.roundOn) { G.round++; G.players.forEach(p => { p.gifted = {}; }); log(`${G.round}. forduló`, 'ev'); G.roundOn = true; }
+    const p = G.players[G.turnIdx]; G.cur = p; render();
+    if (p.human) { await humanTurn(p); if (dead()) return; if (MP) G.driver = CID; }
+    else { if (speed) await sleep(speed); if (dead()) return; takeTurn(p); await pendingAsks(); await showNotice(); }
+    if (dead()) return; render();
+    G.turnIdx++;
+    if (G.turnIdx >= G.players.length) { G.turnIdx = 0; G.roundOn = false; endRound(); render(); await showNotice();
+      if (G.players.some(q => q.gyp >= GOAL()) || G.round >= MAX_ROUNDS()) { applyFinal(); await pushState(); showFinal(); return; }
+      if (G.massacre && G.massacre.r === G.round && !G.massacre.shown) { G.massacre.shown = 1; if (MP) MP.masSeen = G.massacre.r + G.massacre.node; await pushState(); await massacrePopup(); } }
+    await pushState();
+  }
+}
+function endRound() {
+  if (G.war.length && (sum() <= -4 || (G.state !== 'beke' && G.war.some(w => w.age >= 1))) && G.state !== 'haboru') startWar(); // piros háborús ok vagy feszültség ≤ −4 (Dave, 2026-12-27)
+    if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
+  const sid = G.story.shift();
+  if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: sid + 1, r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
+  G.discard.push(G.row.shift()); G.row.push(drawCard());
+  // a gyógynövény nem nő vissza (Dave, 2026-12-27)
+}
+function applyFinal() { G.over = true;
+  G.players.forEach(p => { if (p.legend) gyp(p, 2 * p.legend, 'legendás fegyver'); }); endBonus();
+  const r = [...G.players].sort((a, b) => b.gyp - a.gyp); log(`Vége! Győztes: ${nm(r[0])} (${r[0].gyp} GYP)`, 'big'); }
+function showFinal() { if (MP) { if (MP.finalShown) return; MP.finalShown = true; }
+  over = true; const r = [...G.players].sort((a, b) => b.gyp - a.gyp); render(); saveNow();
+  const rows = r.map((p, i) => `<tr><td>${i + 1}.</td><td>${esc(nm(p))}</td><td><b>${p.gyp}</b></td><td>${Object.keys(p.st.src).map(s => `${s} ${p.st.src[s]}`).join(', ')}</td></tr>`).join('');
+  ask('A játék véget ért', `<p>${G.round} forduló. ${G.everPeace ? 'Volt béke. ' : ''}${G.everWar ? 'Volt háború.' : ''}</p><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Karakter</th><th>GYP</th><th>Honnan</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+    [{ l: 'Napló másolása', v: 'copy' }, { l: 'Bezárás', v: 'x' }]).then(v => { if (v === 'copy') copyLog(); });
+}
+
+// ---------- emberi kör ----------
+function nextAction() { return new Promise(r => { waiting = r; }); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || !waiting || b.disabled) return;
+  const w = waiting; waiting = null; w({ type: b.dataset.a, v: b.dataset.v });
+});
+async function humanTurn(p) {
+  if (p.skip) { p.skip = 0; log(`${nm(p)} kimarad ebből a fordulóból`, 'bad'); return; }
+  if (p.captive) { const opts = [];
+    if (p.ar >= 2) opts.push({ l: 'Kiváltom magam: 2 arany', v: 'a2' }); if (p.ar >= 1 && p.pr >= 1) opts.push({ l: 'Kiváltom magam: 1 arany + 1 prém', v: 'a1' }); if (p.pr >= 2) opts.push({ l: 'Kiváltom magam: 2 prém', v: 'a0' });
+    opts.push({ l: `Szökés (kocka: ${ESCAPE}–6 kell; ha nem sikerül, kimarad ez a köröd)`, v: 'run' });
+    const c = await ask('Fogságban az apacsoknál', `<p>${esc(nm(p))} az apacsok foglya a puebloban.</p><p>Kiválthatod magad 2 nyersanyagért (azonnal szabad vagy, és teljes kört játszol), vagy megpróbálhatsz megszökni.</p>`, opts);
+    if (c === 'run') { if (!tryEscape(p)) { render(); return; } } else payRansom(p, +c[1]); }
+  H = { acts: 2 - (p.lost || 0), used: {} }; p.lost = 0; p.usedAb = 0; p.placedThisTurn = 0;
+  if (H.acts < 2) log(`${nm(p)} ebben a körben csak 1 akciót kap`, 'bad');
+  await pendingAsks();
+  await pickSpecs(p);
+  if (CH[p.ch].hidden && (!p.dest || p.destOpen)) await pickDest(p);
+  if (p.ch === 'OS') await vasokol(p);
+  while (H.acts > 0 && !over) {
+    render(); const a = await nextAction(); if (a.type === 'quit') return; if (a.type === 'end') break;
+    await doHuman(p, a); await tokenGuesses(p); await railAsks(p); await showNotice(); render();
+  }
+  while (p.hand.length > 5 && !over) {
+    const i = await ask('Kézlimit: 5 lap', 'Válaszd ki, melyik lapot dobod el.', p.hand.map((c, i) => ({ l: c.n, v: i })));
+    G.discard.push(p.hand.splice(i, 1)[0]);
+  }
+  if (G.players.some(q => q !== p && q.pos === p.pos)) p.st.sharedRounds++;
+  H = null;
+}
+async function pickSpecs(p) { // 3 speciális küldetésből 2 marad – az ember választ
+  const pools = (p.pendingPicks || []).slice(); if (p.pendingPick) pools.push(p.pendingPick); if (!pools.length) return; p.pendingPicks = null; p.pendingPick = null;
+  for (const pool of pools) {
+    const sideTxt = pool.every(s => s.side === 'B') ? 'B oldal' : pool.some(s => s.side === 'A') ? 'A oldal' : 'egyoldalas';
+    const body = `<p><b>${sideTxt}</b> speciális küldetései. Hármat húztál, kettőt tartasz meg: <b>kattints arra a két kártyára</b>, amelyiket megtartod.${pool.every(s => s.side === 'B') ? ' Ezek akkor lesznek aktívak, amikor a karaktered a B oldalára fordul.' : ''}</p>` +
+      `<div class="cards">${pool.map((s, i) => `<div data-pick="${i}" role="button" tabindex="0">${specCard(s, p, '<span class="slotn pickst">Kattints a kijelöléshez</span>')}</div>`).join('')}</div>`;
+    let sel = [];
+    while (sel.length !== 2) {
+      await ask(`Speciális küldetések – ${sideTxt}`, body, [{ l: 'Megtartom a kijelölt kettőt', v: 1 }], true);
+      sel = [...$('mb').querySelectorAll('[data-pick].sel')].map(x => +x.dataset.pick);
+    }
+    pool.filter((s, i) => sel.includes(i)).forEach(s => p.specs.push({ id: s.id, side: s.side, g: s.g, def: s, done: false }));
+  }
+  log(`${nm(p)} kiválasztotta a speciális küldetéseit`, 'me'); render();
+}
+$('mb').addEventListener('click', e => { const c = e.target.closest('[data-pick]'); if (!c) return;
+  if (!c.classList.contains('sel') && $('mb').querySelectorAll('[data-pick].sel').length >= 2) return;
+  c.classList.toggle('sel'); c.querySelector('.pickst').textContent = c.classList.contains('sel') ? '✔ Megtartom' : 'Kattints a kijelöléshez'; });
+async function showNotice() { if (!G.notice) return; const n = G.notice; G.notice = null; render(); await ask(n.t, `<p>${n.s}</p>`, [{ l: 'Tovább', v: 1 }]); }
+async function railAsks(p) { while (p.railAsk > 0 && railOptions().length) { p.railAsk--; const o = railOptions(); const to = o.length > 1 ? o[await ask('Vasparipa', 'Merre fektetitek a sínt?', o.map((n, i) => ({ l: NAME[n] + (ZONE[n] === 'I' ? ' (indián föld: Apacsok −1' + (n === 'apacs' ? ', háborús ok' : '') + ')' : ''), v: i })))] : o[0]; layRail(p, to, true); } p.railAsk = 0; }
+async function destAsks(p) {
+  while (p.pendingDest && p.pendingDest.length) { const q = G.players[p.pendingDest.shift()]; if (!q || !q.dest || q.destOpen) continue; render();
+    const tr = CH[p.ch].nyom;
+    const g = await ask('Nyomra léptél', `<p><b>${esc(nm(q))}</b> nyomára léptél (${NAME[p.pos]}). Tippeld meg, hová tart (titkos úticél).</p><p>Jó tipp: ${tr ? '2 lap' : '1 lap'}, és a célja lelepleződik.${tr ? ' Nyomolvasóként rossz tippre is húzol 1 lapot.' : ' Rossz tipp: semmi.'}</p><p class="note">Nyomai: ${q.tracks.map(n => NAME[n]).join(', ')}</p>`,
+      [...NODES.filter(n => !q.tracks.includes(n)).map(n => ({ l: NAME[n], v: n })), { l: 'Nem tippelek', v: '' }]);
+    resolveDest(p, q, g); }
+  if (CH[p.ch].hidden && (!p.dest || p.destOpen)) await pickDest(p); }
+async function pickDest(p) { render();
+  const why = p.destOpen ? 'A célodat kiolvasták, ingyen újat választhatsz (vagy ugyanazt).' : 'Új titkos úticélt kell kitűznöd.';
+  const v = await ask('Titkos úticél', `<p>${why}</p><p>Oda kötelező eljutnod, csak utána választhatsz újat. Útközben bármit csinálhatsz. Aki a nyomodra lép, megtippelheti.</p>`, NODES.filter(n => n !== p.pos || p.destOpen).map(n => ({ l: NAME[n], v: n })));
+  p.dest = v; p.destOpen = false; log(`${nm(p)} titkos úticélt tűz ki`, 'me'); }
+async function tokenGuesses(p) { await destAsks(p); while (p.pendingToks && p.pendingToks.length) { const t = p.pendingToks.shift(); render();
+    const all = [...new Set(TOK_FULL)], two = CH[p.ch].nyom;
+    const g1 = await ask('Tipp: mit rejt a jelölő?', `<p>Santer jelölőjébe léptél: <b>${NAME[t.node]}</b>. Tippeld meg, mit rejt. Ha eltalálod, kikerülöd: nem hat rád, és Santer nem kap pontot.${two ? ' <b>Nyomolvasóként 2 típust mondhatsz.</b> Ez az első.' : ''}</p>`, all.map(x => ({ l: TOKNAME[x], v: x })));
+    let g = [g1]; if (two) g.push(await ask('Nyomolvasás – második tipp', `<p>Első tipp: <b>${TOKNAME[g1]}</b>. Mi a második?</p>`, all.filter(x => x !== g1).map(x => ({ l: TOKNAME[x], v: x }))));
+    guessToken(p, t, g); } }
+async function pendingAsks() { const w = G.players.find(q => q.ch === 'W' && q.pendingBB !== undefined && q.pendingBB !== null); if (!w) return;
+  const q = G.players.find(x => x.id === w.pendingBB); const decider = w.human ? w : q; if (MP && !isMe(decider)) return;
+  w.pendingBB = null; render();
+  const txt = w.human ? `<p>Itt van veled <b>${esc(nm(q))}</b>. Vérszövetséget kötsz vele? Ha ezután egy indián közösség bizalmát növeli, te +1 GYP-t kapsz.</p>`
+    : `<p>Winnetou vérszövetséget ajánl neked. Ha elfogadod, minden alkalommal +1 GYP-t kap, amikor egy indián közösség bizalmát növeled.${q.ch === 'OS' ? ' (Old Shatterhandként te is kapsz +1 GYP-t, amikor Winnetou telepes közösség bizalmát növeli.)' : ''}</p>`;
+  const ok = await ask('Vérszövetség', txt, [{ l: 'Igen, vérszövetséget kötünk', v: 1 }, { l: 'Nem', v: 0 }], true);
+  if (ok) { w.bb = q.id; log(`Vérszövetség: Winnetou és ${nm(q)}`, 'good'); } else log(`${nm(decider)} nem köt vérszövetséget`); render(); }
+async function humanBear(p) { const node = p.pendingBear; if (!node || !G.legend) { p.pendingBear = null; return false; } p.pendingBear = null; render();
+  const L = G.legend, efr = L.n === 'Öreg Efraim', pct = Math.round(Math.max(0, Math.min(6, 7 - (6 - p.wl))) / 6 * 100);
+  const jut = efr ? '3 GYP-t, 1 trófeát, 3 prémet, és Helldorf bizalma +1' : L.n === 'Fehér bölény' ? '1 trófeát (GYP nem jár érte, csak a Trófeafal-küldetéshez számít), de mindhárom indián közösség bizalma −1 (szent állat) – nem ajánlott' : '1 trófeát';
+  const v = await ask(L.n, `<p>Itt van: <b>${esc(L.n)}</b>, legendás állat.${efr ? ' Amíg él, itt nem lehet vadászni.' : ''}</p><p>Dobsz egy kockát + fegyverszint (${p.wl}); ha eléri a 6-ot, elejted (esély ${pct}%), és kapsz ${jut}. Ha 1-et dobsz, megsebesülsz. Ha nem sikerül, az állat marad.</p>`,
+    [{ l: `Szembeszállok vele (${pct}%)`, v: 1 }, { l: efr ? 'Most nem' : 'Inkább vadászom / mást csinálok', v: 0 }], true);
+  if (v) { const r = bear(p); render(); return true; } render(); return false; }
+async function humanMine(p) { const node = p.pendingMine; if (!node) return false; p.pendingMine = null; render(); const ml = p.ml || 1;
+  const pct = t => Math.round(Math.max(0, Math.min(6, 7 - (t - ml))) / 6 * 100); const nug = node === 'nugget';
+  const k = await ask(`Bányászat – ${NAME[node]}`, `<p>Bemondod, mit keresel, dobsz egy kockát, és hozzáadod a bányászszintedet (${ml}; Csákány 2, Dinamit 3). Ha eléri a célszámot, sikerül.${nug ? ' <b>Nugget-tsil:</b> sikernél +1 arany, de minden próbálkozás Apacsok −1 (a sírok kincse).' : ''}</p>` +
+    Object.keys(MINE).map(x => { const P = MINE[x]; return `<div class="sp"><b>${P.n}</b> – célszám ${P.t} (esély ${pct(P.t)}%): ${P.ar + (nug ? 1 : 0)} arany${P.risk ? '. Ha 1-et dobsz, beomlik a táró, és megsebesülsz.' : ''}</div>`; }).join(''),
+    [...Object.keys(MINE).map(x => ({ l: `${MINE[x].n} (${pct(MINE[x].t)}%)`, v: x })), { l: 'Most nem bányászom', v: '' }], true);
+  if (k) mine(p, node, k); return !!k; }
+async function humanHunt(p) { if (await humanBear(p)) { p.pendingHunt = null; await pendingAsks(); return true; } await pendingAsks(); const node = p.pendingHunt; if (!node) return false; p.pendingHunt = null; render();
+  const pct = t => Math.round(Math.max(0, Math.min(6, 7 - (t - p.wl))) / 6 * 100);
+  const k = await ask(`Vadászat – ${NAME[node]}`, `<p>Dobsz egy kockát, és hozzáadod a fegyverszintedet (${p.wl}). Ha eléri a célszámot, sikerül.${p.ch === 'SH' ? ' Sikeres vadászatnál +1 prém (Sam).' : ''}</p>` +
+    Object.keys(PREY).map(x => { const P = PREY[x]; return `<div class="sp"><b>${P.n}</b> – célszám ${P.t} (esély ${pct(P.t)}%): ${P.pr} prém${P.risk ? '. Ha 1-et dobsz, megsebesülsz.' : ''}</div>`; }).join(''),
+    [...Object.keys(PREY).map(x => ({ l: `${PREY[x].n} (${pct(PREY[x].t)}%)`, v: x })), { l: 'Most nem vadászom', v: '' }]);
+  if (k) hunt(p, node, k); return !!k; }
+// Lejátszható csata (teszt-pótlás a rajzolós csatához): minden emberke lő, 5–6 talál, 2 sortűz
+const FIG = (dead, col) => `<svg width="26" height="40" viewBox="0 0 26 40" aria-hidden="true"><g stroke="${dead ? 'var(--mute)' : col}" stroke-width="3" fill="none" stroke-linecap="round" opacity="${dead ? .35 : 1}"><circle cx="13" cy="7" r="5"/><path d="M13 12v14M13 16l-8 6M13 16l9-4M22 12l3-5M13 26l-6 12M13 26l6 12"/></g>${dead ? '<path d="M3 3l20 34M23 3L3 37" stroke="var(--bad)" stroke-width="3"/>' : ''}</svg>`;
+const DIE = '⚀⚁⚂⚃⚄⚅';
+async function playBattle(title, an, A0, bn, B0, cannon, note, pl, canCancel) { // egységes próba: kocka + (harcosok − 2) + ágyú 1 ≥ 3 + védők
+  const bonus = A0 - 2 + (cannon ? 1 : 0), target = 3 + B0;
+  const go = await ask(title, `${note ? `<p class="note">${note}</p>` : ''}<p><b>${an}</b> a(z) <b>${bn}</b> ellen.</p><p>Dobás: kocka + ${A0 - 2}${cannon ? ' + 1 (ágyú)' : ''} – kell legalább <b>${target}</b> (3 + ${B0}).</p><p class="note">Esély: ${winPct(bonus, target, pl)}%</p>`, canCancel ? [{ l: 'Dobok', v: 1 }, { l: 'Mégse (az akció nem vész el)', v: 0 }] : [{ l: 'Dobok', v: 1 }]) || (canCancel ? 0 : 1);
+  if (!go) return null;
+  const D = pdie(pl), r = check(bonus, target, D.d);
+  log(`${title}: kocka ${r.d}${D.t} + ${bonus} = ${r.tot}, kell ${target} → ${r.win ? 'siker' : 'kudarc'}`, r.win ? 'good' : 'bad');
+  await ask(title, `<p style="font-size:42px;margin:4px 0">${DIE[r.d - 1]}</p><p>kocka ${r.d} + ${bonus} = <b>${r.tot}</b>, kell ${target}</p><h3>${r.win ? `${an} győz!` : `${bn} kitart.`}</h3>`, [{ l: 'Tovább', v: 1 }]);
+  return { win: r.win, a: r.win ? 1 : 0, b: r.win ? 0 : 1, m: r.m, d: r.d, tot: r.tot, target }; }
+async function vasokol(p) { if (H && H.used.vasokol) return;
+  const qs = G.players.filter(q => q !== p && q.pos === p.pos); if (!qs.length) return;
+  const q = qs.length > 1 ? G.players[await ask('Vasököl', 'Kire sújtasz le?', qs.map(q => ({ l: nm(q), v: q.id })))] : qs[0];
+  const c = await ask('Vasököl', `${esc(nm(q))} veled egy mezőn áll. Mit teszel?`, [{ l: '1 lapot elveszek tőle', v: 'lap' }, { l: 'Megsebzem', v: 'seb' }, { l: 'Most nem', v: '' }]);
+  if (!c) return; if (H) H.used.vasokol = 1; log(`${nm(p)} Vasököl: ${nm(q)}`); p.st.ability++;
+  if (q.ch === 'SH' && hasSpec(q, 'Kotel')) { complete(q, 'Kotel'); return; }
+  if (c === 'lap' && q.hand.length) { const k = q.hand.splice(Math.floor(rnd() * q.hand.length), 1)[0]; addHand(p, k); log(`${nm(p)} elvett egy lapot: ${k.n}`); } else wound(q, 'Vasököl');
+}
+function tollOk(p, n) { return n !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1; }
+function payToll(p, n) { if (n === 'kiowa' && p.ch !== 'T' && !p.f.refuge && !p.tollFree) { p.pr--; const t = inGame('T'); if (t) t.pr++; log(`${nm(p)} kiowa vámot fizet (1 prém${t ? ' Tanguának' : ''})`); } }
+function reach(p) {
+  const R = {}; if (!H) return R;
+  ADJ[p.pos].forEach(e => { const c = p.horse ? Math.max(1, e.c - 1) : e.c; if (c <= H.acts && tollOk(p, e.to)) R[e.to] = { cost: c, via: null }; });
+  if (canRide(p) && H.acts >= 1) railLine().forEach(n => { if (n !== p.pos && !R[n] && tollOk(p, n)) R[n] = { cost: 1, via: null, rail: true }; }); // Vasparipa-utazás
+  if (p.horse) ADJ[p.pos].forEach(e => { if (e.c !== 1 || e.to === 'kiowa') return; ADJ[e.to].forEach(e2 => { if (e2.c === 1 && e2.to !== p.pos && !R[e2.to] && tollOk(p, e2.to)) R[e2.to] = { cost: 1, via: e.to }; }); });
+  return R;
+}
+const STAY = ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch', 'tisztas', 'apacs'];
+function playable(p, c) {
+  if (c.k === 'm') return c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost);
+  return equipPlace(c, p.pos) && canPay(p, costFor(p, c)) && !(c.tag === 'w3' && p.st.legendW >= 1);
+}
+function whyNot(p, c) {
+  const miss = k => Object.keys(k || {}).filter(r => r !== 'card' && k[r] && p[r] < k[r]).map(r => `${k[r] - p[r]} ${RES[r]}`).concat(k && k.card && p.hand.length < 2 ? ['1 másik lap'] : []);
+  if (c.k === 'm') { if (!c.loc.includes(p.pos)) return `Nem itt: ${c.loc.length > 6 ? 'bárhol' : c.loc.map(l => NAME[l]).join(' / ')}`;
+    if (!c.ok(p)) return 'A feltétele még nem teljesül'; const m = miss(c.cost); return m.length ? `Hiányzik: ${m.join(', ')}` : ''; }
+  if (c.tag === 'w3' && p.st.legendW >= 1) return 'Már van kijátszott legendás fegyvered (csak 1 lehet)';
+  if (!equipPlace(c, p.pos)) return `Nem itt: ${equipWhere(c)}`; const m = miss(costFor(p, c)); return m.length ? `Hiányzik: ${m.join(', ')}` : ''; }
+function specOk(p) { return hereSpecs(p).filter(s => !['Kotel'].includes(s.id)); }
+
+function abilities(p) {
+  const here = p.pos, L = [];
+  if (p.ch === 'W' && COMM.includes(here) && !p.usedAb && G.trust[here] < 4 && G.state !== 'haboru')
+    L.push({ l: `Tárgyalás: ${CNAME[here]} +1, +1 lap${G.trust[here] === -1 ? ', +1 GYP (0-ra emelkedik)' : ''} (${(p.targyalas || 0)}/8)`, f: () => { p.usedAb = 1; const before = G.trust[here]; trust(here, 1, p); addHand(p, drawCard()); p.targyalas = (p.targyalas || 0) + 1; if (!G.talk.includes(here) && G.talk.length < 3) G.talk.push(here); p.st.ability++; log(`${nm(p)} tárgyal: ${CNAME[here]} +1, +1 lap`, 'good');
+      if (before < 0 && G.trust[here] >= 0) { gyp(p, 1, 'képesség'); log('A bizalom 0-ra emelkedett: +1 GYP'); } } });
+  if (p.ch === 'T' && p.side === 'A' && INDIAN.includes(here) && !p.usedAb && G.trust[here] > -4)
+    L.push({ l: `Uszítás: ${CNAME[here]} −1, +1 lap (haditoll ${p.tolls}/3)`, f: () => { p.usedAb = 1; const before = G.trust[here]; trust(here, -1, p); addHand(p, drawCard()); p.uszitas = (p.uszitas || 0) + 1;
+      log(`${nm(p)} uszít: ${CNAME[here]} −1`, 'bad'); if (before >= 0 && G.trust[here] < 0) { gyp(p, 1, 'képesség'); log('A bizalom 0 alá esett: +1 GYP'); } p.st.ability++;
+      p.tolls++; tollWar(p); } });
+  if (p.ch === 'T' && p.side === 'A' && here === 'apacs' && hasSpec(p, 'TA1') && !p.f.stoleHorses)
+    L.push({ l: 'Lólopás az apacsoktól (a TA1 küldetéshez)', f: () => { p.f.stoleHorses = true; log(`${nm(p)} lovakat lop az apacsoktól`); } });
+  if (p.ch === 'K' && COMM.includes(here) && !G.taught[here] && p.teach < 5)
+    L.push({ l: `Tanítás: ${CNAME[here]} +1 (${p.teach + 1}. tanítás)`, f: () => { G.taught[here] = 1; p.teach++; trust(here, 1, p); p.st.ability++; log(`${nm(p)} tanít: ${CNAME[here]} +1`);
+      if (p.teach >= 2) addHand(p, drawCard()); if (p.teach === 3) gyp(p, 2, 'tábla'); if (p.teach === 5) gyp(p, 3, 'tábla'); } });
+  if (p.ch === 'N' && p.herbs > 0) G.players.filter(q => q !== p && q.pos === here && q.wounds > 0).forEach(q =>
+    L.push({ l: `Gyógyítás: ${nm(q)} (1 gyógynövény, +1 GYP)`, f: () => { p.herbs--; G.herbSupply++; q.wounds--; p.healCount++; if (p.healCount >= 3 && q.wounds > 0) q.wounds--; p.st.healed++; gyp(p, 1, 'képesség'); p.st.ability++; log(`${nm(p)} meggyógyítja: ${nm(q)}`, 'good'); } }));
+  if (p.ch === 'M') G.tokens.filter(t => DIST[here][t.node] <= 1 && !G.patrols.includes(t.node)).forEach(t =>
+    L.push({ l: `Járőr: ${NAME[t.node]} (jelölő levétele)`, f: () => { if (G.patrols.length >= 2) G.patrols.shift(); G.patrols.push(t.node); G.tokens.splice(G.tokens.indexOf(t), 1); p.st.tokRemoved++; p.st.ability++; log(`${nm(p)} járőrt küld: ${NAME[t.node]} (jelölő levéve)`); } }));
+  if (p.ch === 'S' && p.tokPool.length && p.placedThisTurn < 1) {
+    const cands = [here, ...ADJ[here].filter(e => e.c === 1).map(e => e.to)].filter(n => !G.patrols.includes(n) && !G.tokens.some(t => t.node === n));
+    if (cands.length) L.push({ l: 'Les: jelölő lerakása', f: async () => {
+      const node = await ask('Les', 'Hova teszed a jelölőt? (a te meződ vagy egy szomszédos)', cands.map(n => ({ l: NAME[n], v: n })));
+      const types = [...new Set(p.tokPool)];
+      const type = await ask('Les', 'Melyik jelölőt teszed le? (a többiek csak a hátát látják)', types.map(t => ({ l: `${TOKNAME[t]} (${p.tokPool.filter(x => x === t).length} db)`, v: t })));
+      p.tokPool.splice(p.tokPool.indexOf(type), 1); G.tokens.push({ node, type }); p.placedThisTurn++; p.st.ability++; log(`${nm(p)} jelölőt rak le: ${NAME[node]}`); } });
+  }
+  return L;
+}
+function locOpts(p) {
+  const here = p.pos, L = []; const add = (k, l, f) => { if (!H.used[here + k]) L.push({ k, l, f }); };
+  if (COMM.includes(here) && !p.gifted[here]) {
+    const cur = INDIAN.includes(here) ? 'pr' : 'ar';
+    const gift = r => () => { p[r]--; trust(here, 1, p); p.gifted[here] = 1; log(`${nm(p)} ajándékot ad: ${CNAME[here]} +1`); };
+    if (p[cur] >= 1) add('gift2', `Ajándék: 1 ${RES[cur]} → ${CNAME[here]} +1`, gift(cur));
+  }
+  if (here === 'bolt') {
+    G.row.forEach((c, i) => { if (c.k === 'e' && canPay(p, costFor(p, c))) add('buy', `Megveszem a sorból: ${c.n} (${costTxt(costFor(p, c))})`, () => { pay(p, costFor(p, c)); G.row.splice(G.row.indexOf(c), 1); G.row.push(drawCard()); c.eff(p); p.st.equip++; if (c.tag === 'w3') p.st.legendW++; log(`${nm(p)} megveszi: ${c.n}`); }); });
+    if (p.ch === 'N' && p.herbs >= 2) add('med', 'Gyógyszer eladása: 2 gyógynövény → 2 GYP', () => { p.herbs -= 2; G.herbSupply += 2; gyp(p, 2, 'gyógyszer'); p.st.medSold++; log(`${nm(p)} gyógyszert ad el (+2 GYP)`, 'good'); });
+    if (p.pr >= 2) add('x1', 'Csere: 2 prém → 1 arany', () => { p.pr -= 2; p.ar++; });
+    if (p.ar >= 2) add('x2', 'Csere: 2 arany → 1 prém', () => { p.ar -= 2; p.pr++; });
+  }
+  if (here === 'helldorf' && p.ar >= 2) add('x2h', 'Csere: 2 arany → 1 prém', () => { p.ar -= 2; p.pr++; });
+  if (here === 'komancs' && p.pr >= 1) add('x3', 'Csere: 1 prém → 2 arany', () => { p.pr--; p.ar += 2; });
+  if (canBuildRail(p))
+    add('rail', `Vasparipa – sínépítés (${G.rail}/6): ${railCost(p)} arany → 1 sín, +2 GYP${p.dyn ? ' (dinamittal olcsóbb)' : ''}${G.state === 'haboru' ? ' (háborúban +1 arany)' : ''}; most ${ZONE_NEV[RAIL_ZONES[G.rail]]} jön`, async () => { const o = railOptions(); const to = o.length > 1 ? o[await ask('Vasparipa', 'Merre fektetitek a sínt?', o.map((n, i) => ({ l: NAME[n] + (ZONE[n] === 'I' ? ' (indián föld: Apacsok −1' + (n === 'apacs' ? ', háborús ok' : '') + ')' : ''), v: i })))] : o[0]; p.ar -= railCost(p); layRail(p, to); gyp(p, 2, 'vasút'); log(`${nm(p)} sínt fektet a Vasparipának (+2 GYP)`); });
+  if (here === 'fort') {
+    if (p.wl < 2 && p.ar >= 2) add('gun', 'Fegyver: 2 arany → 2. szintű fegyver', () => { p.ar -= 2; p.wl = 2; log(`${nm(p)} fegyvert vesz`); });
+    const m = inGame('M'); if (m && !G.cannonSold && p !== m && p.ar >= 3 && G.state === 'haboru') add('cannon', 'Merril ágyúja: 3 arany Merrilnek', () => { p.ar -= 3; m.ar += 3; p.cannon = true; G.cannonSold = true; log(`${nm(p)} megveszi Merril ágyúját`); });
+  }
+  if (railLine().includes(here) && !L.some(x => x.k === 'rail') && p.ch !== 'W' && p.ch !== 'T') L.push({ k: 'railno', l: `Sínépítés most nem megy: ${!railOptions().length ? 'a Vasparipa vonala kész (6/6)' : banditAt(here) ? 'banditák vannak itt' : p.ar < railCost(p) ? `${railCost(p)} arany kell` : 'már építettél ebben a körben'}`, f: null, off: true });
+  if (tollReady(p)) add('toll', 'Háborús ok lerakása ide (3 haditoll, a feszültség negatív)', () => placeTollWar(p));
+  if (p.ch === 'S' && p.side === 'B' && hasSpec(p, 'SB2') && ['bolt', 'helldorf'].includes(here) && p.hand.some(c => c.k === 'e'))
+    add('sell', 'Eszköz eladása: +1 arany (Burton küldetés)', () => { const i = p.hand.findIndex(c => c.k === 'e'); G.discard.push(p.hand.splice(i, 1)[0]); p.ar++; p.st.sold++; });
+  return L;
+}
+async function doSpecial(p, s) {
+  const id = s.id, dice = (lbl, v) => log(`Kocka (${lbl}): ${v}`);
+  if (id === 'TA3') { const B0 = Math.max(0, (G.mil[p.pos] || 3) - 1); const r = await playBattle(`Rajtaütés – ${CNAME[p.pos]}`, 'Tangua harcosai', 4, `${CNAME[p.pos]} védői (meglepetés: −1)`, B0, false, 'Ha legalább 3-mal túldobod a szükséges értéket: VÉRENGZÉS (a bizalom 0-ra esik, ha negatív volt, további −2; −1 GYP).'); if (raid(p, r)) complete(p, 'TA3'); return; }
+  if (id === 'MAh' || id === 'TB6') { const r = await playBattle('Harc a banditákkal', esc(nm(p)) + ' emberei', 2 + p.wl, 'Banditák', 3, p.cannon, undefined, p); if (fightBandit(p, r)) complete(p, id); return; }
+  if (id === 'OS1') { const r = d6(); dice('grizzly, 4+ kell', r); if (r >= 4) complete(p, 'OS1'); else wound(p, 'grizzly'); return; }
+  if (id === 'OS4') { const r = pdie(p).d; dice(`istenítélet, dobás + ${p.wl} ≥ 5`, r); if (r + p.wl >= 5) { complete(p, 'OS4'); trust('apacs', 1, p); } else wound(p, 'istenítélet'); return; }
+  if (id === 'TKes') { const q = G.players.find(q => q !== p && q.pos === 'kiowa'); const won = duel(p, q); const L0 = G.log[G.log.length - 1].s; await ask('Késpárbaj a kalumet szavára', `<p>${esc(L0)}</p><h3>${won ? 'Te nyersz!' : 'Elvesztetted a párbajt, sebet kapsz.'}</h3>`, [{ l: 'Tovább', v: 1 }]); if (won) { complete(p, 'TKes'); trust('kiowa', 1, p); } else log('Elvesztetted a párbajt', 'bad'); return; }
+  if (id === 'MAh' || id === 'TB6') { if (fightBandit(p)) complete(p, id); return; }
+  if (id === 'MB1') { if (battleVs(p, p.pos)) complete(p, 'MB1'); else log('A csata elveszett', 'bad'); return; }
+  if (id === 'MB2') { const r = await playBattle('A fort ostroma', 'Merril és a fort védői', 5 + (p.cannon ? 1 : 0), 'Ostromlók', 4, p.cannon, 'Siker: a küldetés teljesül. Kudarc: az ostrom véget ér, a küldetés megmarad.', p); G.fortAttack = false; if (r.win) complete(p, 'MB2'); else log('Az ostrom visszaverése nem sikerült', 'bad'); return; }
+  if (id === 'MB3') { const r = await playBattle('A telepek felmentése', esc(nm(p)) + ' emberei', 2 + p.wl, banditAt(p.pos) ? 'Banditák' : 'Támadók', 3, p.cannon, 'Siker: +5 GYP, a banditák vagy a háborús ok lekerül. Kudarc: sebet kapsz, a küldetés megmarad, később újra próbálhatod.', p); if (r.win) complete(p, 'MB3'); else wound(p, 'felmentés'); return; }
+  complete(p, id);
+}
+async function doHuman(p, a) {
+  const v = a.v;
+  if (a.type === 'move') { const R = reach(p)[v]; if (!R) return; H.acts -= R.cost;
+    if (R.via) { payToll(p, R.via); arrive(p, R.via, true); logMove(p, R.via); }
+    payToll(p, v); arrive(p, v, true); logMove(p, v); await tokenGuesses(p); await humanHunt(p); return; }
+  if (a.type === 'stay') { H.acts--; log(`${nm(p)} helyben marad: ${NAME[p.pos]} (a mező funkciója újra)`, 'me'); locFunc(p, p.pos, true); const did = (await humanHunt(p)) | (await humanMine(p));
+    if (!did && ['nugget', 'kanyon', 'vadasz'].includes(p.pos)) { H.acts++; log(`${nm(p)} meggondolta magát: nem bányászik / vadászik, az akció visszajár`, 'me'); } return; } // kilépés akcióvesztés nélkül (Dave, 2026-12-25)
+  if (a.type === 'take') { const i = +v; H.acts--; const c = G.row.splice(i, 1)[0]; addHand(p, c); G.row.push(drawCard()); p.st.rowTake++; log(`${nm(p)} elveszi a nyílt sorból: ${c.n}`, 'me'); return; }
+  if (a.type === 'blind') { H.acts--; addHand(p, drawCard()); addHand(p, drawCard()); p.st.blind++; log(`${nm(p)} 2 lapot húz vakon`, 'me'); return; }
+  if (a.type === 'play') { const c = p.hand[+v]; if (!c || !playable(p, c)) return; H.acts--;
+    if (c.k === 'm') { let drop = null;
+      if (c.cost.card) { const opts = p.hand.map((k, j) => ({ l: k.n, v: j })).filter(o => o.v !== +v); opts.push({ l: 'Mégse (az akció nem vész el)', v: -1 });
+        const j = await ask(c.n, 'Ennek a küldetésnek a költsége 1 lap. Melyiket dobod el?', opts); if (j === -1 || j == null) { H.acts++; return; } drop = p.hand[j]; }
+      pay(p, c.cost); p.hand.splice(p.hand.indexOf(c), 1); if (drop) G.discard.push(p.hand.splice(p.hand.indexOf(drop), 1)[0]);
+      gyp(p, c.gyp, 'normál'); c.eff(p); p.st.missions++; log(`${nm(p)} teljesíti: ${c.n} (+${c.gyp})`, 'good');
+      const sam = inGame('SH'); if (sam && sam !== p && sam.pos === p.pos) { gyp(sam, 1, 'mentor'); sam.st.mentor++; log('Sam Hawkens mentor: +1 GYP'); }
+      G.discard.push(c); }
+    else { pay(p, costFor(p, c)); p.hand.splice(+v, 1); c.eff(p); p.st.equip++; if (c.tag === 'w3') p.st.legendW++; log(`${nm(p)} felszerelés: ${c.n}`, 'good'); }
+    return; }
+  if (a.type === 'spec') { const s = specOk(p).find(s => s.id === v); if (!s) return; H.acts--; await doSpecial(p, s); return; }
+  if (a.type === 'ab') { const L = abilities(p); const x = L[+v]; if (!x) return; H.acts--; await x.f(); return; }
+  if (a.type === 'loc') { const L = locOpts(p); const x = L[+v]; if (!x) return; H.used[p.pos + x.k] = 1; await x.f(); return; }
+  if (a.type === 'peace') { H.acts--; log(`${nm(p)} elszívja a békepipát`, 'good'); makePeace(p); p.st.peaceMade++; return; }
+  if (a.type === 'unwar') { H.acts--; removeWar(p); return; }
+  if (a.type === 'vasokol') { await vasokol(p); return; }
+  if (a.type === 'fire') { if (!p.fire) return; p.fire = false; H.acts++; log(`${nm(p)} tábortüzet rak: +1 akció`, 'good'); return; }
+  if (a.type === 'duel') { const q = G.players.find(q => q.id == a.v); if (!q || q.pos !== p.pos) return; H.acts--; challenge(p, q); return; }
+  if (a.type === 'attack') { if (!canAttack(p)) return; H.acts--; const c = p.pos; const r = await playBattle(`Támadás – ${CNAME[c]}`, esc(nm(p)) + ' harcosai', 2 + p.wl, `${CNAME[c]} védői`, G.mil[c], p.cannon, `Győzelem: +${ATTACK_GYP(c)} GYP. A közösség bizalma mindenképp −1. Vereség: seb.`, p, true); if (!r) { H.acts++; return; } attackComm(p, r); return; }
+  if (a.type === 'bandit') { if (!banditAt(p.pos)) return; H.acts--; const r = await playBattle('Banditák elkergetése', esc(nm(p)) + ' emberei', 2 + p.wl, 'Banditák', 3, p.cannon, undefined, p, true); if (!r) { H.acts++; return; } chaseBandit(p, r); return; }
+}
+function canPeace(p) { return pipeHolder(p) && G.state !== 'beke' && sum() >= 8 && positives() >= 3 && !(p.ch === 'T' && p.side === 'A') && p.ch !== 'S'; }
+function canUnwar(p) { return canRemoveWar(p) && G.war.some(w => w.node === p.pos); }
+
+// ---------- modális ablak ----------
+let modalRes = null;
+function ask(t, body, opts, noFocus) {
+  return new Promise(r => { modalRes = r; $('mt').textContent = t; $('mb').innerHTML = body;
+    $('mo').innerHTML = opts.map((o, i) => `<button data-m="${i}">${esc(o.l)}</button>`).join(''); $('modal').classList.add('on'); $('modal')._o = opts;
+    const b = $('mo').querySelector('button'); if (b && !noFocus) b.focus(); else if (document.activeElement) document.activeElement.blur(); });
+}
+function closeModal() { $('modal').classList.remove('on'); }
+$('mo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const o = $('modal')._o[+b.dataset.m]; closeModal(); const r = modalRes; modalRes = null; if (r) r(o.v); });
+
+// ---------- automatikus mentés (Dave, 2026-12-20: minden emberi játék mentődjön) ----------
+let dbP = null, saveTimer = null, saving = false, saveAgain = false;
+const inClaude = () => !!(window.claude && window.claude.use);
+const getMpDb = () => inClaude() ? getDb() : Promise.resolve(typeof P2P !== 'undefined' ? P2P.api : null); // Claude nélkül: böngésző–böngésző parti (p2p.js)
+const getDb = () => dbP || (dbP = (window.claude && window.claude.use ? window.claude.use('db') : Promise.resolve(null)).catch(() => null));
+function gameRecord() { const me = human(); const r = [...G.players].sort((a, b) => b.gyp - a.gyp);
+  return { id: G.saveId, seed: SEED, started: G.startedAt, updated: Date.now(), round: G.round, over: !!over, me: me ? CH[me.ch].nev : '',
+    players: G.players.map(p => `${CH[p.ch].nev}${p.human ? ' (te)' : ''}: ${p.gyp}`).join(', '), leader: `${nm(r[0])} ${r[0].gyp}`,
+    notes: allLog().filter(e => e.s.startsWith('TESZTJEGYZET')).length, log: logText() }; }
+function scheduleSave() { if (!G || !G.saveId) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+async function saveNow() { if (!G || !G.saveId) return; if (saving) { saveAgain = true; return; } saving = true; const rec = gameRecord();
+  try { localStorage.setItem('winnetou-jatek-' + rec.id, JSON.stringify(rec)); } catch (e) {}
+  let ok = false; try { const db = await getDb(); if (db) { await db.doc('jatekok/' + rec.id).set(rec); ok = true; } } catch (e) {}
+  const st = $('savestate'); if (st) st.textContent = ok ? `Mentve (${new Date().toLocaleTimeString('hu-HU')})` : 'Mentve ebben a böngészőben (felhőbe most nem sikerült)';
+  saving = false; if (saveAgain) { saveAgain = false; scheduleSave(); } }
+window.addEventListener('pagehide', () => { if (G && G.saveId) try { localStorage.setItem('winnetou-jatek-' + G.saveId, JSON.stringify(gameRecord())); } catch (e) {} });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+let savedRecs = [];
+async function listSaved() { const box = $('savedlist'); const m = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('winnetou-jatek-')) { const r = JSON.parse(localStorage.getItem(k)); m[r.id] = r; } } } catch (e) {}
+  try { const db = await getDb(); if (db) { const q = await db.collection('jatekok').orderBy('updated', 'desc').limit(50).get(); q.docs.forEach(d => { const r = d.data(); if (!m[r.id] || m[r.id].updated < r.updated) m[r.id] = r; }); } } catch (e) {}
+  savedRecs = Object.values(m).sort((a, b) => b.updated - a.updated);
+  box.innerHTML = savedRecs.length ? savedRecs.map((r, i) => `<div class="sp"><b>${esc(new Date(r.started).toLocaleString('hu-HU'))}</b> · te: ${esc(r.me)} · ${r.round}. forduló${r.over ? ' · véget ért' : ''} · jegyzet: ${r.notes}<br><span class="note">${esc(r.players)}</span><div class="row" style="margin-top:6px"><button data-sv="${i}">Napló megnézése / másolása</button></div></div>`).join('') : 'Még nincs mentett játék.'; }
+$('savedlist').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (!b) return; const r = savedRecs[+b.dataset.sv]; if (!r) return;
+  const t = r.log; if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+  ask('Mentett napló', `<p class="note">A napló a vágólapra került (ha a böngésző engedi). Innen is kijelölheted.</p><textarea readonly style="width:100%;min-height:50vh">${esc(t)}</textarea>`, [{ l: 'Bezárás', v: 1 }]); });
+setTimeout(listSaved, 50);
+
+// ---------- napló ----------
+window.onLog = () => { if (!$('game').hidden) drawLog(); scheduleSave(); };
+function drawLog() {
+  $('log').innerHTML = allLog().slice(-250).map(e => `<div class="${e.cls}">${e.r ? `<span class="note">F${e.r}</span> ` : ''}${esc(e.s)}</div>`).join('');
+}
+function logText() { return allLog().map(e => `F${e.r} ${e.s}`).join('\n'); }
+function copyLog() {
+  const t = logText(); const box = $('logtxt'); box.value = t;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { log('A napló a vágólapra került.'); }).catch(() => { box.hidden = false; box.select(); });
+}
+$('copy').addEventListener('click', copyLog);
+$('addnote').addEventListener('click', async () => { const v = $('note').value.trim(); if (!v || !G) return; $('note').value = '';
+  if (MP) { const db = await getMpDb(); try { await db.collection('partik/' + MP.code + '/jegyzetek').add({ r: G.round, s: `TESZTJEGYZET (${myName()}): ${v}`, t: Date.now() }); } catch (e) { mpNote('A jegyzet mentése nem sikerült.'); } return; }
+  log(`TESZTJEGYZET: ${v}`, 'big'); });
+$('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addnote').click(); });
+
+// ---------- rajzolás ----------
+function render() {
+  if (!G) return; const me = human(); const myTurn = !!H && G.cur === me;
+  $('chips').innerHTML = [`${G.round}. forduló (legfeljebb ${MAX_ROUNDS()})${G.round >= MAX_ROUNDS() - 1 ? ' – UTOLSÓ ELŐTTI vagy UTOLSÓ!' : ''}`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${G.rail}/6${railBlocked() ? ' (banditák zárják)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
+  { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
+    $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${s >= 8 ? 'béke köthető' : s <= -4 ? 'háborús ok esetén háború!' : 'semleges'}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
+  $('trust').innerHTML = COMM.map(c => `<div class="tr"><b><span>${CNAME[c]}${G.taught[c] ? ' ✦' : ''}</span><span>${G.trust[c] > 0 ? '+' : ''}${G.trust[c]}</span></b><div class="bar"><i style="left:${(G.trust[c] + 5) * 10}%"></i></div></div>`).join('');
+  drawMap(me, myTurn);
+  // esemény
+  const ev = G.lastEvent; $('event').className = ev ? 'card on' : 'card';
+  $('event').innerHTML = ev ? `<h3>Esemény (${ev.r}. forduló vége): ${esc(ev.n)}</h3>${ev.h ? `<div class="note"><i>${esc(ev.h)}</i> · Napló ${ev.no}.</div>` : ''}<div>${esc(ev.d)}</div>` : '';
+  // akciók
+  let h = '';
+  if (over) h = '<h3>A játék véget ért</h3><button data-x="1" id="again">Új játék</button>';
+  else if (!myTurn) h = waitText();
+  else {
+    const p = me; h = `<h3>A te köröd – ${H.acts} akció maradt</h3>${p.dest ? `<p class="note">🎯 Titkos úticél: <b>${NAME[p.dest]}</b>${p.destOpen ? ' (kiolvasták – a kör elején újat választhatsz)' : ' – oda kötelező eljutnod'}</p>` : ''}`;
+    const R = reach(p);
+    h += `<p class="note">Utazás: kattints egy kiemelt mezőre a térképen${p.horse ? ' (lóval 2 mezőt is mehetsz 1 akcióért)' : ''}. Kiowa faluba belépni 1 prém vám (kivéve Tangua). Vadászat (Vadászterület, Pecos-gázló) és bányászat (Kanyon/Ezüst-tó, Nugget-tsil): 1 akció, kocka + fegyver- vagy bányászszint.</p><div class="acts">`;
+    if (STAY.includes(p.pos)) h += `<button data-a="stay">${G.legend && G.legend.node === p.pos ? `${G.legend.n}: szembeszállok` : ['vadasz', 'pecos'].includes(p.pos) ? 'Vadászat' : ['nugget', 'kanyon'].includes(p.pos) ? 'Bányászat' : p.pos === 'ranch' ? 'Ranch-munka: +1 arany' : 'Helyben maradok'} (1 akció)</button>`;
+    if (p.fire) h += `<button class="main" data-a="fire">Tábortűz: +1 akció (játékonként 1×; háború kitörésekor és békekötéskor mindenkié újra ég)</button>`;
+    if (canDraw(p)) h += `<button data-a="blind">2 lap vakon (1 akció)</button>`;
+    specOk(p).forEach(s => { h += `<button class="main" data-a="spec" data-v="${s.id}">Speciális: ${esc(s.def.nev)} (+${s.g})</button>`; });
+    abilities(p).forEach((x, i) => { h += `<button data-a="ab" data-v="${i}">${esc(x.l)} (1 akció)</button>`; });
+    if (canPeace(p)) h += `<button class="main" data-a="peace">Békepipa elszívása – BÉKE (1 akció)</button>`;
+    if (canUnwar(p)) h += `<button data-a="unwar">Háborús ok levétele (1 akció)</button>`;
+    if (p.ch === 'OS' && !H.used.vasokol && G.players.some(q => q !== p && q.pos === p.pos)) h += `<button data-a="vasokol">Vasököl (ingyenes, körönként 1×: 1 lapot elveszel vagy sebzel)</button>`;
+    if (banditAt(p.pos)) h += `<button data-a="bandit">Banditák elkergetése (1 akció, harc; siker: +1 GYP, Helldorf +1; kudarc: seb)</button>`;
+    duelTargets(p).forEach(q => { h += `<button data-a="duel" data-v="${q.id}">Párbaj: ${esc(nm(q))} (1 akció; kocka + fegyver, ${p.wl} vs ${q.wl}${hasLegendW(p) || hasLegendW(q) ? `; legendás fegyverrel 2 kocka: ${[hasLegendW(p) ? "te" : "", hasLegendW(q) ? "ő" : ""].filter(Boolean).join(" és ")}` : ""}${G.state === "haboru" ? "; háborúban a győztes +1 GYP" : ""}; a győztes elvesz 1 nyersanyagot – nála most ${q.ar} arany, ${q.pr} prém –, a vesztes sebet kap)</button>`; });
+    if (canAttack(p)) h += `<button data-a="attack">Támadás: ${CNAME[p.pos]} (1 akció; kocka + ${p.wl}${p.cannon ? ' + 1 ágyú' : ''} ≥ ${attackTarget(p.pos)}; győzelem: +${ATTACK_GYP(p.pos)} GYP; bizalom −1)</button>`;
+    else if (G.state === "haboru" && OWN_COMM[p.ch] === p.pos) h += `<p class="note">${CNAME[p.pos]} a saját közösséged: nem támadhatod meg.</p>`;
+    h += `<button data-a="end">Kör vége</button></div>`;
+    const L = locOpts(p); if (L.length) h += `<h3 style="margin-top:12px">Helyszín: ${NAME[p.pos]} (akció nélkül)</h3><div class="acts">${L.map((x, i) => `<button data-a="loc" data-v="${i}"${x.off ? ' disabled' : ''}>${esc(x.l)}</button>`).join('')}</div>`;
+    if (!Object.keys(R).length && !STAY.includes(p.pos)) h += '<p class="note">Innen most nem tudsz továbbmenni (kevés az akció vagy nincs prém a vámhoz).</p>';
+  }
+  $('prompt').innerHTML = h; const again = $('again'); if (again) again.onclick = () => $('restart').click();
+  const tk = $('takeover'); if (tk) tk.onclick = () => { G.driver = CID; wakeUp(); };
+  // saját tábla
+  if (me) {
+    const sp = activeSpecs(me).length ? `<div class="cards">${activeSpecs(me).map(s => specCard(s, me, specOk(me).includes(s) ? '<span class="slotn">Most teljesíthető</span>' : '', specOk(me).includes(s) ? 'ok' : '')).join('')}</div>` : '<div class="note">Nincs aktív speciális küldetésed.</div>';
+    const done = me.specs.filter(s => s.done).map(s => s.def.nev).join(', ');
+    $('mine').innerHTML = `<h3>${esc(nm(me))} – ${SIDE[me.side]}</h3>
+      <div class="big">${me.gyp} GYP</div>
+      <div class="res"><span>Arany ${me.ar}</span><span>Prém ${me.pr}</span>${me.tollFree ? '<span>Vámmentes (kiowa)</span>' : ''}<span>Fegyver ${me.wl}. szint</span><span>Bányász ${me.ml || 1}. szint</span><span>Seb ${me.wounds}/3</span><span>Trófea ${me.trophies || 0}/3</span><span>Tábortűz: ${me.fire ? '🔥 ég' : 'kialudt'}</span><span>Kéz ${me.hand.length}/5</span>${me.horse ? '<span>Ló</span>' : ''}${me.armor ? '<span>Vadászruha</span>' : ''}${me.cannon ? '<span>Ágyú</span>' : ''}${me.ch === 'N' ? `<span>Gyógynövény ${me.herbs}</span>` : ''}${me.ch === 'T' ? `<span>Haditoll ${me.tolls}/3${tollReady(me) ? ' – lerakhatsz háborús okot!' : me.tolls >= 3 ? ' – kell: negatív feszültség' : ''} · uszítás ${me.uszitas || 0}</span>` : ''}${me.ch === 'W' ? `<span>Tárgyalás ${me.targyalas || 0}/8 · token ${3 - G.talk.length}/3</span>` : ''}${me.ch === 'K' ? `<span>Tanítás ${me.teach}/5</span>` : ''}${me.ch === 'S' ? `<span>Jelölő ${me.tokPool.length}</span>` : ''}${me.mapHalf ? `<span>Térképfél ${me.mapHalf}</span>` : ''}</div>
+      <div class="cards" style="margin:8px 0;grid-template-columns:1fr">${charCard(me)}</div>
+      <h3>Speciális küldetések</h3>${sp}${otherSpecs(me)}${done ? `<p class="note">Teljesítve: ${esc(done)}</p>` : ''}`;
+  }
+  // nyílt sor és kéz
+  const draw = myTurn && canDraw(me);
+  $('row').innerHTML = G.row.map((c, i) => card(c, me, `<span class="slotn">${i + 1}. hely</span>`,
+    draw ? `<button data-a="take" data-v="${i}">Elveszem (1 akció)</button>` : '')).join('');
+  $('hand').innerHTML = me && me.hand.length ? me.hand.map((c, i) => card(c, me, '', myTurn && playable(me, c) ? `<button class="main" data-a="play" data-v="${i}">Kijátszom (1 akció)</button>` : `<span class="why">${esc(whyNot(me, c))}</span>`, myTurn && playable(me, c))).join('') : '<p class="note">Üres a kezed.</p>';
+  // játékosok
+  $('players').innerHTML = G.players.map(p => `<div class="card pl${p === G.cur ? ' cur' : ''}" style="--c:${COLOR[p.ch]}"><h3>${esc(nm(p))}</h3>
+    <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
+    <div class="note">Arany ${p.ar} · prém ${p.pr} · fegyver ${p.wl} · bányász ${p.ml || 1}${p.horse ? ' · ló' : ''}</div>
+    <div class="note">Speciális kész: ${p.specs.filter(s => s.done).length}</div></div>`).join('');
+  drawLog();
+}
+function card(c, me, top, btn, hl) {
+  const loc = c.k === 'm' ? (c.loc.length > 6 ? 'Bárhol' : c.loc.map(l => NAME[l]).join(' / ')) : EQUIP_WHERE;
+  const cost = c.k === 'm' ? costTxt(c.cost) : costTxt(me ? costFor(me, c) : c.cost);
+  const t = c.tag || '', kat = t === 'w3' ? 'Fegyver · legendás' : t[0] === 'w' ? 'Fegyver' : t === 'horse' ? 'Ló' : t[0] === 'm' ? 'Bányászeszköz' : t === 'cannon' ? 'Hadieszköz' : 'Felszerelés';
+  const k = (c.k === 'e' && me ? costFor(me, c) : c.cost) || {};
+  const emb = c.k === 'm' ? `<b>${c.gyp}</b><small>GYP</small>` : (k.ar || k.pr) ? `<b>${k.ar || k.pr}</b><small>${k.ar ? 'arany' : 'prém'}</small>` : '<small>ingyen</small>';
+  return kvCard({ cls: c.k + (t === 'w3' ? ' leg' : '') + (hl ? ' play' : ''), fej: c.k === 'm' ? 'Küldetés' : 'Eszköz', al: c.k === 'm' ? '' : kat, emb, nev: c.n,
+    sorok: [[c.k === 'm' ? 'Helyszín' : 'Kijátszás', c.k === 'm' ? loc : equipWhere(c)], [c.k === 'm' ? 'Költség' : 'Ár', cost]], hat: CARD_TXT[c.n] || '', also: (top || '') + (btn || '') });
+}
+function equipWhere(c) { const t = c.tag || '';
+  return c.n === 'Ezüstpuska' ? 'bármelyik közösség, Kereskedőállomás' : (t[0] === 'w' || t === 'cannon') ? 'bárhol' : t === 'horse' ? 'Ranch, indián falvak, Kereskedőállomás'
+    : t[0] === 'm' ? 'bánya (Nugget-tsil, Kanyon), Helldorf (1 arannyal olcsóbb), Kereskedőállomás' : t === 'pipe' ? 'Tisztás, bármely lakott hely' : 'bármely lakott hely'; }
+// karakterkártya A/B oldallal a saját táblán (Dave, 2026-12-21)
+const SIDE_DESC = {
+  W: ['Béke és tűzszünet idején. A béketeremtő Winnetou.', 'Háborúban. Népe védelmezője.'],
+  M: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban. A fort katonája.'],
+  K: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban.'],
+  N: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban.'],
+  S: ['Háborúban és tűzszünetben. A rabló, bajkeverő Santer.', 'Békében. A házaló, a vasutas üzletember.'],
+  T: ['Háborúban és tűzszünetben. Uszítani csak ezen az oldalon tud.', 'Békében.'],
+};
+function charCard(p) { const d = SIDE_DESC[p.ch];
+  const sor = d ? [['A oldal' + (p.side === 'A' ? ' ◀ most' : ''), d[0]], ['B oldal' + (p.side === 'B' ? ' ◀ most' : ''), d[1]]] : [['Oldal', 'Egyoldalas karakter, nem fordul át.']];
+  return kvCard({ cls: 'w' + (p.side === 'B' ? ' b' : ''), fej: 'Karakter', al: CH[p.ch].ind ? 'Indiánok' : p.ch === 'K' ? 'Két világ között' : 'Sápadtarcúak', emb: `<b>${p.side === 'X' ? '–' : p.side}</b><small>oldal</small>`, nev: CH[p.ch].nev,
+    sorok: [['Kezdés', NAME[CH[p.ch].start]], ['Mozgás', CH[p.ch].hidden ? 'rejtett (lábnyom)' : 'nyílt'], ...sor,
+      ['Játék végén', Object.entries(END_BONUS[p.ch] || {}).map(([k, v]) => `+${v} GYP, ha ${STATE_NEV[k]} van`).join('; ') || '–']],
+    hat: ABILITY_TXT[p.ch] + ' Az oldalad a béke/háború állapottól függ, nem te választod.' });
+}
+function otherSpecs(p) { const o = p.specs.filter(s => !s.done && s.side !== 'X' && s.side !== p.side); if (!o.length) return '';
+  return `<p class="note" style="margin:10px 0 4px">A másik oldalad küldetései (akkor aktívak, ha átfordulsz):</p><div class="cards">${o.map(s => specCard(s, p, '<span class="slotn">Most pihen</span>', 'kesz')).join('')}</div>`; }
+// kvartett-kártya (grafika/kartyak/sablon.html stílusa)
+function kvCard(o) {
+  return `<div class="kv ${o.cls || ''}"><div class="kvb"><div class="kvkep"><div class="kvcsik"></div><div class="kvfej">${esc(o.fej)}<small>${esc(o.al || '')}</small></div><div class="kvemb">${o.emb || ''}</div></div>
+    <div class="kvszal">${esc(o.nev)}</div>${o.old ? `<div class="kvold${o.old === 'B' ? ' b' : ''}">${o.old}</div>` : ''}
+    <div class="kvadat">${(o.sorok || []).map(([a, b]) => `<div class="kvsor"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}${o.hat ? `<div class="kvhat">${esc(o.hat)}</div>` : ''}</div>
+    ${o.also ? `<div class="kvalso">${o.also}</div>` : ''}</div></div>`;
+}
+function specCard(s, p, extra, cls) { const d = s.def || s;
+  return kvCard({ cls: 's' + (s.side === 'B' ? ' b' : '') + (cls ? ' ' + cls : ''), fej: 'Speciális', al: CH[p.ch].nev, emb: `<b>${s.g}</b><small>GYP</small>`, nev: d.nev,
+    old: s.side === 'X' ? '' : s.side, sorok: [['Helyszín', d.loc ? d.loc.map(l => NAME[l]).join(' / ') : 'bárhol']], hat: SPEC_TXT[s.id] || '', also: extra || '' });
+}
+function drawMap(me, myTurn) {
+  const R = myTurn ? reach(me) : {};
+  let s = `<rect x="0" y="0" width="400" height="640" fill="var(--zI)"/><rect x="400" y="0" width="330" height="640" fill="var(--zK)"/><rect x="730" y="0" width="270" height="640" fill="var(--zT)"/>
+    <text x="16" y="626" font-size="18" fill="var(--mute)">Indián terület</text><text x="416" y="626" font-size="18" fill="var(--mute)">Határvidék</text><text x="746" y="626" font-size="18" fill="var(--mute)">Telepesek</text>
+    <path d="M150 30 C190 150 160 260 210 390 C250 480 260 560 300 640" fill="none" stroke="var(--sky)" stroke-width="7" opacity=".35"/>`;
+  EDGES.forEach(([a, b, c]) => { const [x1, y1] = POS[a], [x2, y2] = POS[b]; s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="${c > 1 ? 3 : 4}" ${c > 1 ? 'stroke-dasharray="10 8"' : ''} opacity=".7"/>`; });
+  { const RL = railLine(); for (let i = 1; i < RL.length; i++) { const [ax, ay] = POS[RL[i - 1]], [bx, by] = POS[RL[i]], L0 = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L0, uy = (by - ay) / L0; // Vasparipa a térképen: a vonal mezőről mezőre (Dave, 2026-12-25)
+      s += `<g><title>Vasparipa: ${G.rail}/6 sín (${NAME[RL[i - 1]]} – ${NAME[RL[i]]})</title><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#c9a46a" stroke-width="12" stroke-dasharray="3 4"/><line x1="${ax - uy * 4}" y1="${ay + ux * 4}" x2="${bx - uy * 4}" y2="${by + ux * 4}" stroke="#f2ead8" stroke-width="2.5"/><line x1="${ax + uy * 4}" y1="${ay - ux * 4}" x2="${bx + uy * 4}" y2="${by - ux * 4}" stroke="#f2ead8" stroke-width="2.5"/></g>`; } }
+  NODES.forEach(n => {
+    const [x, y] = POS[n]; const go = R[n]; const com = COMM.includes(n);
+    s += `<g class="node${go ? ' go' : ''}" ${go ? `data-a="move" data-v="${n}" role="button" tabindex="0" aria-label="Utazás ide: ${NAME[n]}"` : ''}>
+      <circle class="base" cx="${x}" cy="${y}" r="${com ? 34 : 28}" fill="var(--panel)" stroke="${com ? 'var(--ink)' : 'var(--mute)'}" stroke-width="${com ? 3 : 2}"/>
+      <text x="${x}" y="${y + (com ? 52 : 46)}" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">${NAME[n]}</text>
+      ${go ? `<text x="${x}" y="${y + 70}" text-anchor="middle" font-size="14" fill="var(--sky)">${go.cost} akció</text>` : ''}</g>`;
+    // jelölők a mező felett
+    const mk = [];
+    G.war.filter(w => w.node === n).forEach(w => mk.push(w.age >= 1 ? ['#b3261e', '!', 'Háborús ok – PIROS: ha a forduló végéig senki nem veszi le, kitör a háború'] : ['#e0a800', '!', 'Háborús ok – SÁRGA (friss): a forduló végén pirosra fordul']));
+    G.tokens.filter(t => t.node === n).forEach(t => mk.push(['#222', (me && me.ch === 'S') || G.showHidden ? TOKNAME[t.type][0] : '?', 'Santer-jelölő']));
+    if (G.patrols.includes(n)) mk.push(['#6b4fa0', 'J', 'Járőr']);
+    if (G.herbMap[n] > 0) mk.push(['#3f8f4f', '🌿', `Gyógynövény: ${G.herbMap[n]} (Nscho-tschi gyűjti: érkezéskor 1)`, G.herbMap[n]]);
+    if (G.legend && G.legend.node === n) mk.push(['#c9971c', '★', G.legend.n]);
+    G.bandits.filter(b => b.node === n).forEach(() => mk.push(['#000', 'B', 'Banditák (amíg el nem kergetik)']));
+    if (G.talk.includes(n)) mk.push(['#2b7bb9', 'T', 'Tárgyalás-token: a következő bizalomvesztésből 1-et felfog; Tangua rajtaütésének célpontja']);
+    if (n === 'vadasz' && G.huntedVadasz) mk.push(['#8a6a44', 'V', 'Vita a zsákmányon (Klekih-petra KA3)']);
+    if (G.fogoly === n) mk.push(['#8a5a2b', 'F', 'Foglyok']);
+    mk.forEach(([c, t, title, badge], i) => { const mx = x - (mk.length - 1) * 13 + i * 26, my = y - (com ? 50 : 44);
+      s += `<g><title>${esc(title)}</title><circle cx="${mx}" cy="${my}" r="12" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(t)}</text>${badge ? `<text x="${mx + 10}" y="${my + 14}" text-anchor="middle" font-size="12" font-weight="800" fill="#1f5e2c" stroke="#fff" stroke-width="3" paint-order="stroke">${badge}</text>` : ''}</g>`; });
+  });
+  // lábnyomok és figurák
+  G.players.forEach(p => { if (seen(p)) return; p.tracks.forEach((n, i) => { const [x, y] = POS[n]; const o = (p.id - 2) * 9;
+    const fresh = false, op = 0.9; // a nyomok sorrendje nem látszik: a 3 nyom egyikén áll (Dave, 2026-12-27)
+    s += `<g opacity="${op}"><title>${esc(CH[p.ch].nev)} lábnyoma (a 3 nyom egyikén áll)${p.destOpen ? ' – úticélja: ' + NAME[p.dest] : ''}</title>
+      <ellipse cx="${x + 26 + o}" cy="${y + 20}" rx="8" ry="12" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="2.5"/><ellipse cx="${x + 39 + o}" cy="${y + 7}" rx="8" ry="12" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="2.5"/>
+      <circle cx="${x + 33 + o}" cy="${y + 45}" r="11" fill="${COLOR[p.ch]}" stroke="#F3E8CC" stroke-width="${fresh ? 3.5 : 2}"/><text x="${x + 33 + o}" y="${y + 49.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`; }); });
+  const at = {}; G.players.forEach(p => { if (!seen(p)) return; (at[p.pos] = at[p.pos] || []).push(p); });
+  Object.keys(at).forEach(n => { const [x, y] = POS[n]; at[n].forEach((p, i) => { const k = at[n].length; const fx = x - (k - 1) * 14 + i * 28, fy = y;
+    s += `<g><title>${esc(nm(p))}</title><circle cx="${fx}" cy="${fy}" r="15" fill="${COLOR[p.ch]}" stroke="${p.human ? '#ffd54a' : '#fff'}" stroke-width="${p.human ? 4 : 2}"/><text x="${fx}" y="${fy + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${INI[p.ch]}</text></g>`; }); });
+  $('map').innerHTML = s;
+  $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>';
+}
+$('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+
+fillSetup();
+}
