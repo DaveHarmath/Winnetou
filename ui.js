@@ -72,7 +72,7 @@ function camFit(what) { const view = $('tablevp'), W = $('world'); if (!view || 
   let el = what === 'map' ? document.querySelector('.w-map') : what === 'me' ? document.querySelector('.w-me') : W;
   const ox = what ? el.offsetLeft : 0, oy = what ? el.offsetTop : 0, ew = el.offsetWidth, eh = el.offsetHeight;
   const vw0 = vw; vw = what && vw0 > 900 && !$('actdock').classList.contains('closed') ? vw0 - 410 : vw0;
-  const s = Math.max(0.15, Math.min(2.5, what === 'map' ? Math.min(vw / ew, (vh - 56) / eh) * 0.97 : vw / ew * 0.98));
+  const s = Math.max(0.15, Math.min(2.5, what === 'map' ? Math.min(vw / ew, (vh - 56) / eh) * 0.97 : Math.max(Math.min(vw / ew, (vh - 56) / eh) * 0.98, Math.min(0.3, vw / ew))));
   CAM.s = s; CAM.x = (vw - ew * s) / 2 - ox * s; CAM.y = what === 'map' ? Math.max(56, 56 + (vh - 56 - eh * s) / 2) - oy * s : 56 - oy * s; camApply(); }
 function camApply() { const view = $('tablevp'), W = $('world'); if (!view) return; const vw = view.clientWidth, vh = view.clientHeight, ww = W.offsetWidth * CAM.s, wh = W.offsetHeight * CAM.s;
   CAM.x = Math.min(vw * 0.6, Math.max(vw * 0.4 - ww, CAM.x)); CAM.y = Math.min(vh * 0.6, Math.max(vh * 0.4 - wh, CAM.y));
@@ -82,7 +82,7 @@ function layoutTable() { const g = $('game'); if (!g || g.hidden) { document.bod
   const hh = $('handdock').classList.contains('closed') ? 40 : window.innerWidth < 700 ? 150 : 190; g.style.setProperty('--handh', hh + 'px');
   if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; if (window.innerWidth < 700) { $('handdock').classList.add('closed'); const h2 = $('handdock').offsetHeight; g.style.setProperty('--handh', (h2 + 12) + 'px'); } camFit('map'); } }
 document.addEventListener('click', e => { const hc = e.target.closest('#hand > *'); if (hc && !e.target.closest('button')) { const was = hc.classList.contains('up'); [...$('hand').children].forEach(x => x.classList.remove('up')); if (!was) hc.classList.add('up'); } else if (!e.target.closest('#hand')) [...$('hand').children].forEach(x => x.classList.remove('up')); });
-document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); } });
+document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); fitCards($(d.dataset.dock)); } });
 $('drawopen').addEventListener('click', () => { $('drawer').hidden = false; }); $('drawclose').addEventListener('click', () => { $('drawer').hidden = true; });
 new MutationObserver(() => layoutTable()).observe($('game'), { attributes: true, attributeFilter: ['hidden'] });
 { const Z = CAM, view = $('tablevp'), pts = new Map(); let drag = null, moved = false, pinch = null;
@@ -489,7 +489,7 @@ function canUnwar(p) { return canRemoveWar(p) && G.war.some(w => w.node === p.po
 let modalRes = null;
 function ask(t, body, opts, noFocus) {
   return new Promise(r => { modalRes = r; $('mt').textContent = t; $('mb').innerHTML = body;
-    $('mo').innerHTML = opts.map((o, i) => `<button data-m="${i}">${esc(o.l)}</button>`).join(''); $('modal').classList.add('on'); $('modal')._o = opts;
+    $('mo').innerHTML = opts.map((o, i) => `<button data-m="${i}">${esc(o.l)}</button>`).join(''); $('modal').classList.add('on'); $('modal')._o = opts; requestAnimationFrame(() => fitCards($('mb')));
     const b = $('mo').querySelector('button'); if (b && !noFocus) b.focus(); else if (document.activeElement) document.activeElement.blur(); });
 }
 function closeModal() { $('modal').classList.remove('on'); }
@@ -613,8 +613,10 @@ function render() {
     <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
     <div class="note">Arany ${p.ar} · prém ${p.pr} · fegyver ${p.wl} · bányász ${p.ml || 1}${p.horse ? ' · ló' : ''}</div>
     <div class="note">Speciális kész: ${p.specs.filter(s => s.done).length}</div></div>`).join('');
-  drawLog(); layoutTable();
+  drawLog(); layoutTable(); fitCards();
 }
+function fitCards(root) { (root || document).querySelectorAll('.kv').forEach(k => { if (k.closest('.charwide')) return; const b = k.querySelector('.kvb'); if (!b || !b.clientHeight) return;
+  k.style.fontSize = ''; let fs = 14; while (b.scrollHeight > b.clientHeight + 1 && fs > 9) { fs -= 0.5; k.style.fontSize = fs + 'px'; } }); }
 function card(c, me, top, btn, hl) {
   const loc = c.k === 'm' ? (c.loc.length > 6 ? 'Bárhol' : c.loc.map(l => NAME[l]).join(' / ')) : EQUIP_WHERE;
   const cost = c.k === 'm' ? costTxt(c.cost) : costTxt(me ? costFor(me, c) : c.cost);

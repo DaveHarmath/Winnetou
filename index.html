@@ -90,6 +90,14 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 .kvalso{padding:0 9px 8px;display:flex;flex-direction:column;gap:5px}
 .kvalso .slotn{font-family:Oswald,sans-serif;font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6e5b45}
 .kv .why{color:#b3261e;font-size:13px;font-weight:600}
+/* fix kártyaméret: 63×88 mm arány (Dave, 2026-12-27) */
+:root{--cw:210px;--chh:294px}
+.kv{width:var(--cw);height:var(--chh);box-sizing:border-box;overflow:hidden;flex:none}
+.charwide .kv{width:auto;height:auto}
+.cards{grid-template-columns:repeat(auto-fill,var(--cw))!important;justify-content:start}
+.cards.charwide{grid-template-columns:1fr!important}
+#mb .cards{justify-content:center}
+.kvalso{margin-top:auto}
 .kv button{min-height:38px;padding:4px 10px;font-size:15px;background:var(--kmv);color:var(--tn);border:1.5px solid var(--tn)}
 .kv button.main{background:var(--kr);color:var(--kmv);border-color:var(--kr)}
 .kv.play{box-shadow:0 0 0 3px var(--good),0 3px 10px #0005}
@@ -123,7 +131,7 @@ body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}b
 .w-track{grid-area:track;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:10px}.w-track #trust{margin:0;grid-template-columns:repeat(5,minmax(0,1fr))}
 .w-map{grid-area:map}.w-map #mapwrap{box-shadow:0 14px 40px #000a;border:none;padding:8px;background:#f1e4c6}
 .w-market{grid-area:market;display:grid;grid-template-columns:170px minmax(0,1fr) 300px;gap:22px;align-items:start}
-.w-market #row{grid-template-columns:repeat(6,minmax(0,1fr))}
+.w-market #row{grid-template-columns:repeat(6,var(--cw))!important;gap:14px}
 .w-me{grid-area:me;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;align-items:start}.w-me .tlabel{grid-column:1/-1}
 .w-me{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)!important}.w-me #mine .cards{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important}.w-me #mine .cards.charwide{grid-template-columns:1fr!important}.charwide .kv{max-width:none}.charwide .kv .kvb>*:not(.kvkep){column-count:2;column-gap:22px}
 .tlabel{color:#f3e9d2;font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:14px;margin:0 0 8px;text-shadow:0 1px 2px #000}
@@ -143,7 +151,7 @@ body.ontable{overflow:hidden}body.ontable header{padding:6px 16px;gap:6px 14px}b
 #handdock .dockh{pointer-events:auto;width:auto;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:3px 12px;font-size:14px;box-shadow:0 4px 12px #0008;position:relative;z-index:60}
 #handdock .dockb{padding:0;overflow:visible}
 #handdock .hand{display:flex;justify-content:center;overflow:visible;padding:0 70px;gap:0;height:var(--fanh,170px);align-items:flex-start;pointer-events:none}
-#handdock .hand>*{flex:0 0 200px;width:200px;margin:0 -62px;pointer-events:auto;cursor:pointer;transform-origin:50% 100%;
+#handdock .hand>*{flex:0 0 var(--cw);width:var(--cw);margin:0 -62px;pointer-events:auto;cursor:pointer;transform-origin:50% 100%;
   transform:translateY(calc(var(--d,0) * var(--d,0) * 6px - 95px)) rotate(calc(var(--d,0) * 7deg)) scale(.56);transition:transform .18s ease,box-shadow .18s;z-index:var(--z,1);position:relative}
 #handdock .hand>*:hover,#handdock .hand>*.up{transform:translateY(-250px) rotate(0deg) scale(1.2);z-index:70;box-shadow:0 0 0 3px #ffd54a,0 18px 40px #000c}
 #handdock .hand>p.note{transform:none;margin:0;flex:none;width:auto;background:var(--panel);padding:6px 12px;border-radius:10px}
@@ -254,7 +262,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zj</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zk</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
