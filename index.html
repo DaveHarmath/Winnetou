@@ -111,7 +111,39 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 .kc button{min-height:38px;padding:4px 10px;font-size:15px}
 .slotn{font-size:13px;color:var(--mute)}
 #players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
-#score{position:sticky;top:0;z-index:5;padding:6px 8px;margin-bottom:10px;overflow-x:auto;box-shadow:0 3px 10px #0004}
+#score{overflow-x:auto}
+#game.wrap{max-width:1600px}
+#seats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.seat{background:var(--panel);border:1.5px solid var(--line);border-top:6px solid var(--c);border-radius:14px;padding:8px 12px;min-width:220px;flex:1 1 220px;max-width:340px;box-shadow:0 4px 12px #0003}
+.seat.cur{box-shadow:0 0 0 3px var(--sky),0 4px 12px #0003}
+.seat .sh{display:flex;align-items:center;gap:6px}.seat .sh b{font-size:16px}
+.seat .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.seat .turn{font-size:11px;font-weight:800;text-transform:uppercase;background:var(--sky);color:#fff;border-radius:6px;padding:1px 6px}
+.seat .sg{margin-left:auto;font-size:24px;font-weight:800;line-height:1}.seat .sg small{font-size:12px;font-weight:600;color:var(--mute)}
+.seat .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:5px 0}.seat .bar i{display:block;height:100%;background:var(--good)}
+.seat .sr{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;font-weight:600}
+.seat .sr2{font-size:13px;color:var(--mute);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.backs{display:inline-flex}.backs i{width:11px;height:16px;border-radius:2px;background:linear-gradient(135deg,#7a3416,#b3261e);border:1px solid #f3e9d2;margin-right:-4px;box-shadow:0 1px 2px #0006}
+#mybar .seat{max-width:none;border-top-width:1.5px;border-left:8px solid var(--c);box-shadow:none;margin-bottom:8px}
+#mapwrap{position:relative}
+#mapview{overflow:hidden;border-radius:10px;touch-action:pan-x pan-y;cursor:grab}
+#mapview.zoomed{touch-action:none}#mapview.drag{cursor:grabbing}
+#mapzoom{transform-origin:0 0;will-change:transform}
+#zoomctl{position:absolute;top:12px;right:12px;z-index:3;display:flex;flex-direction:column;gap:4px}
+#zoomctl button{width:38px;height:38px;padding:0;font-size:20px;font-weight:800;border-radius:10px;opacity:.92}
+.market{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-top:12px;align-items:start}
+.market h2,.myseat h2{margin:0 0 8px}
+#piles{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:150px}
+.pile{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pile .back{position:relative;width:130px;height:84px;border-radius:10px;background:repeating-linear-gradient(45deg,#7a3416 0 8px,#8d3d1a 8px 16px);border:3px solid #f3e9d2;color:#fbf5e9;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:3px 3px 0 #5a250f,6px 6px 0 #3d190a,0 6px 14px #0006}
+.pile .back b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}.pile .back span{font-size:28px;font-weight:800;line-height:1}
+.pile .back.d{background:#5b4a38;box-shadow:0 4px 10px #0005;height:60px}.pile .back.e{background:repeating-linear-gradient(45deg,#2d6f9e 0 8px,#285f88 8px 16px);box-shadow:3px 3px 0 #1d4562,0 6px 14px #0006;height:70px}
+.pile button{width:140px}
+#row{grid-template-columns:repeat(6,minmax(150px,1fr))}
+.hand{display:flex;gap:12px;overflow-x:auto;padding:14px 4px 8px;align-items:flex-start}
+.hand>*{flex:0 0 210px;transition:transform .15s}.hand>*:hover{transform:translateY(-10px)}
+@media(max-width:1100px){#row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.market{grid-template-columns:minmax(0,1fr)}#piles{flex-direction:row;flex-wrap:wrap;justify-content:center}#row{grid-template-columns:repeat(2,minmax(0,1fr))}#seats{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}.seat{flex:0 0 230px}.hand>*{flex-basis:180px}#game:not([hidden]){display:flex;flex-direction:column}#game>*{order:10}#mpbar{order:0}#seats{order:1}.topstat{order:2}.board{order:3}.myseat{order:4}.market{order:5}}
 #score table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
 #score th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);text-align:center;padding:2px 6px}
 #score th:first-child,#score td:first-child{text-align:left}
@@ -125,7 +157,7 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 #score .z{color:var(--mute)}
 .topstat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px;margin-bottom:10px;align-items:start}
 .topstat #trust{margin-bottom:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
-@media(max-width:900px){.topstat{grid-template-columns:minmax(0,1fr)}#score{position:static}.mapcol{display:contents}#mapwrap{order:1}#side{order:2}.mapcol>section.card{order:3}}
+@media(max-width:900px){.topstat{grid-template-columns:minmax(0,1fr)}}
 .cardzone{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
 .cardzone>section{margin-top:0}.cardzone h2,.mapcol>section.card h2{margin:0 0 8px}.mapcol>section.card .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr))}
 .cardzone .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr))}
@@ -182,7 +214,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 ze</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">Cél: 30 győzelmi pont (GYP) 2–3 játékosnál, 25 GYP 4 vagy több játékosnál, utána a forduló végéig játszunk. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-27 zf</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
@@ -199,23 +231,26 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
 <div class="wrap" id="game" hidden>
   <div class="card" id="mpbar" hidden style="margin-bottom:10px">
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><b>Többjátékos parti · kód: <span id="mpcode" style="font-size:22px;letter-spacing:3px"></span></b><button id="mpcopy">Meghívó másolása</button><span id="mpmsg" class="note"></span></div>
-    <p class="note" style="margin:6px 0 0">A meghívottnak hozzáférés kell: oszd meg vele a tesztjátékot <b>szerkesztőként</b> a Megosztás menüben, különben nem tud lépni. A tesztjegyzeteket mindenki írhatja, közös naplóba kerülnek.</p>
+    <p class="note" id="mpclaude" style="margin:6px 0 0">A meghívottnak hozzáférés kell: oszd meg vele a tesztjátékot <b>szerkesztőként</b> a Megosztás menüben, különben nem tud lépni. A tesztjegyzeteket mindenki írhatja, közös naplóba kerülnek.</p>
   </div>
-  <div id="score" class="card"></div>
+  <div id="seats" aria-label="A többi játékos az asztal körül"></div>
   <div class="topstat"><div id="tension" class="tr"></div><div id="trust"></div></div>
   <div class="board">
-    <div class="mapcol"><div id="mapwrap"><svg id="map" viewBox="0 0 1000 640" role="img" aria-label="A préri térképe"></svg><div id="legend"></div></div>
-      <section class="card"><h2>A kezed <span id="handn" class="note"></span></h2><div class="cards" id="hand"></div></section></div>
+    <div class="mapcol"><div id="mapwrap">
+      <div id="zoomctl"><button type="button" data-z="in" aria-label="Nagyítás">＋</button><button type="button" data-z="out" aria-label="Kicsinyítés">－</button><button type="button" data-z="reset" aria-label="Teljes tábla">⟲</button></div>
+      <div id="mapview"><div id="mapzoom"><svg id="map" viewBox="0 0 1000 640" role="img" aria-label="A préri térképe"></svg></div></div>
+      <div id="legend"></div><p class="note" style="margin:2px 6px 0">Nagyítás: görgő / két ujj / ＋ gomb · mozgatás: húzd a táblát.</p></div></div>
     <aside id="side">
       <div class="card" id="prompt"></div>
       <div class="card" id="event"></div>
-      <div class="card" id="mine"></div>
     </aside>
   </div>
-  <div class="cardzone">
-    <section class="card"><h2>Nyílt sor <span id="piles" class="note"></span></h2><div class="cards" id="row"></div></section>
-  </div>
-  <details class="card" style="margin-top:12px"><summary><b>Játékosok – részletek</b></summary><div id="players" style="margin-top:8px"></div></details>
+  <section class="card market"><div id="piles"></div><div class="rowwrap"><h2>Nyílt sor</h2><div class="cards" id="row"></div></div></section>
+  <section class="card myseat"><div id="mybar"></div><h2>A kezed <span id="handn" class="note"></span></h2><div class="hand" id="hand"></div></section>
+  <section class="cols">
+    <div class="card" id="mine"></div>
+    <div class="card"><h2>Összesítő</h2><div id="score"></div><details style="margin-top:8px"><summary><b>Játékosok – részletek</b></summary><div id="players" style="margin-top:8px"></div></details></div>
+  </section>
   <section class="cols">
     <div class="card"><h2>Napló</h2><div id="log"></div></div>
     <div class="card"><h2>Tesztjegyzet</h2>

@@ -66,6 +66,25 @@ async function startGame(lob) {
   loop();
 }
 $('start').addEventListener('click', () => startGame());
+// ---------- tábla nagyítása / mozgatása (Dave, 2026-12-27) ----------
+{ const Z = { s: 1, x: 0, y: 0 }, view = $('mapview'), inner = $('mapzoom'), pts = new Map(); let drag = null, moved = false, pinch = null;
+  const clampZ = () => { const w = view.clientWidth, h = view.clientHeight; Z.s = Math.max(1, Math.min(4, Z.s)); Z.x = Math.min(0, Math.max(w - w * Z.s, Z.x)); Z.y = Math.min(0, Math.max(h - h * Z.s, Z.y)); };
+  const apply = () => { clampZ(); inner.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.s})`; view.classList.toggle('zoomed', Z.s > 1.01); };
+  const zoomAt = (f, cx, cy) => { const ns = Math.max(1, Math.min(4, Z.s * f)), k = ns / Z.s; Z.x = cx - (cx - Z.x) * k; Z.y = cy - (cy - Z.y) * k; Z.s = ns; apply(); };
+  const rel = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  view.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, x, y); }, { passive: false });
+  view.addEventListener('pointerdown', e => { pts.set(e.pointerId, rel(e)); moved = false;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: Z.s }; drag = null; }
+    else if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; });
+  view.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, rel(e));
+    if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch.d > 0) { const f = pinch.s * d / pinch.d / Z.s; zoomAt(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } moved = true; return; }
+    if (drag && Z.s > 1.01) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; view.classList.add('drag'); try { view.setPointerCapture(e.pointerId); } catch (x) {} } if (moved) { Z.x = drag.zx + dx; Z.y = drag.zy + dy; apply(); } } });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { drag = null; view.classList.remove('drag'); } };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => view.addEventListener(t, up));
+  view.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  $('zoomctl').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; const w = view.clientWidth / 2, h = view.clientHeight / 2;
+    if (b.dataset.z === 'in') zoomAt(1.4, w, h); else if (b.dataset.z === 'out') zoomAt(1 / 1.4, w, h); else { Z.s = 1; Z.x = 0; Z.y = 0; apply(); } });
+  window.addEventListener('resize', apply); }
 // ---------- Parti barátokkal: váróterem, a meghívott maga választ karaktert (Dave, 2026-12-27) ----------
 let LOBBY = null;
 const inviteUrl = code => (inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]) + (inClaude() ? '' : '?parti=' + code);
@@ -147,7 +166,7 @@ async function pushState() { if (!MP) return; const db = await getMpDb(); if (!d
 async function claimSeat(pid) { const db = await getMpDb(); const ref = db.doc(`partik/${MP.code}/helyek/${pid}`);
   try { const l = await ref.acquire({ holder: CID, ttlMs: 5000 }); if (!l.acquired) return false; const s = await ref.get(); if (s.exists && s.data().cid && s.data().cid !== CID) return false;
     await ref.set({ pid, cid: CID, name: myName() }); return true; } catch (e) { return false; } }
-function showInvite() { if (!MP) return; $('mpbar').hidden = false; $('mpcode').textContent = MP.code; }
+function showInvite() { if (!MP) return; $('mpbar').hidden = false; $('mpclaude').hidden = !inClaude(); $('mpcode').textContent = MP.code; }
 $('mpcopy').addEventListener('click', () => { if (!MP) return; const t = `Winnetou tesztjáték – csatlakozz a partimhoz!\n1. Nyisd meg: ${inClaude() ? ARTIFACT_URL : location.href.split('#')[0].split('?')[0]}\n2. A kezdőképernyőn írd be a neved, és a „Csatlakozás partihoz” résznél ezt a kódot: ${MP.code}`;
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mpNote('A meghívó a vágólapra került – küldd el a barátodnak.')).catch(() => ask('Meghívó', `<textarea readonly style="width:100%;min-height:120px">${esc(t)}</textarea>`, [{ l: 'Bezárás', v: 1 }])); });
 async function joinGame(preCode, connected) { const code = (typeof preCode === 'string' ? preCode : $('joincode').value).trim().toUpperCase(); if (!code) return;
@@ -557,7 +576,17 @@ function render() {
   // játékosok
   { const goal = GOAL(), sp = p => p.specs.filter(s => s.done).length, z = v => v ? v : `<span class="z">0</span>`;
     $('score').innerHTML = `<table><thead><tr><th>Játékos</th><th>GYP (cél ${goal})</th><th>Arany</th><th>Prém</th><th>Fegyver</th><th>Bányász</th><th>Seb</th><th>Kéz</th><th>Spec. kész</th><th>Oldal</th><th>Hol van</th></tr></thead><tbody>${G.players.map(p => `<tr class="${p === G.cur ? 'cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><td>${p === G.cur ? '▶ ' : ''}<span class="dot"></span><b>${esc(nm(p))}</b></td><td><span class="gyp">${p.gyp}</span><span class="bar"><i style="width:${Math.min(100, p.gyp / goal * 100)}%"></i></span></td><td>${z(p.ar)}</td><td>${z(p.pr)}</td><td>${p.wl}</td><td>${p.ml || 1}</td><td>${p.wounds ? p.wounds + '/3' : '<span class="z">–</span>'}</td><td>${p.hand.length}</td><td>${z(sp(p))}</td><td>${p.side === 'A' ? 'A' : p.side === 'B' ? 'B' : '–'}</td><td>${seen(p) ? NAME[p.pos] : '<span class="z">rejtve</span>'}</td></tr>`).join('')}</tbody></table>`;
-    $('piles').textContent = `· húzópakli ${G.deck.length} lap · dobott ${G.discard.length} · eseménypakli ${G.story.length} lap hátra`;
+    const goalP = p => Math.min(100, p.gyp / goal * 100);
+    const seat = p => `<div class="seat${p === G.cur ? ' cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><div class="sh"><span class="dot"></span><b>${esc(nm(p))}</b>${p === G.cur ? '<span class="turn">soron</span>' : ''}<span class="sg">${p.gyp}<small> / ${goal} GYP</small></span></div>
+      <div class="bar"><i style="width:${goalP(p)}%"></i></div>
+      <div class="sr"><span title="Arany">🪙 ${p.ar}</span><span title="Prém">🦫 ${p.pr}</span><span title="Fegyverszint">⚔ ${p.wl}</span><span title="Bányászszint">⛏ ${p.ml || 1}</span><span title="Seb">🩸 ${p.wounds}/3</span><span title="Kész speciális küldetés">★ ${sp(p)}</span>${p.trophies ? `<span title="Trófea">🏆 ${p.trophies}</span>` : ''}${p.fire ? '<span title="Tábortűz még ég">🔥</span>' : ''}</div>
+      <div class="sr2"><span class="backs" title="Lapok a kézben">${'<i></i>'.repeat(p.hand.length)}</span>${p.hand.length} lap · ${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'}</div></div>`;
+    const mi = me ? G.players.indexOf(me) : -1, others = mi < 0 ? G.players : [...G.players.slice(mi + 1), ...G.players.slice(0, mi)];
+    $('seats').innerHTML = others.map(seat).join(''); $('mybar').innerHTML = me ? seat(me) : '';
+    const canBlind = myTurn && me && canDraw(me);
+    $('piles').innerHTML = `<div class="pile"><div class="back" title="Húzópakli"><b>Húzópakli</b><span>${G.deck.length}</span></div>${canBlind ? '<button class="main" data-a="blind">2 lap vakon (1 akció)</button>' : `<span class="note" style="text-align:center;max-width:150px">${myTurn ? 'Húzni lakott helyen lehet' : ''}</span>`}</div>
+      <div class="pile"><div class="back d" title="Dobópakli"><b>Dobott</b><span>${G.discard.length}</span></div></div>
+      <div class="pile"><div class="back e" title="Eseménypakli"><b>Események</b><span>${G.story.length}</span></div></div>`;
     $('handn').textContent = me ? `· ${me.hand.length}/5 lap` : ''; }
   $('players').innerHTML = G.players.map(p => `<div class="card pl${p === G.cur ? ' cur' : ''}" style="--c:${COLOR[p.ch]}"><h3>${esc(nm(p))}</h3>
     <div class="big">${p.gyp} GYP</div><div class="note">${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'} · ${p.hand.length} lap · seb ${p.wounds}${p.trophies ? ` · trófea ${p.trophies}` : ""}</div>
