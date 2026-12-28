@@ -288,10 +288,12 @@ function endRound() {
   if (warTrigger()) startWar(); // 2 piros háborús ok egyszerre, vagy feszültség ≤ −5 (Dave, 2026-12-28)
     if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
   const sid = G.story.shift();
-  if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: STORY_NO[sid], r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
+  if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: STORY_NO[sid], r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev');
+    note(`Új esemény: ${STORY_NEV[sid]}`, `${STORY_HANG[sid] ? `<i>${STORY_HANG[sid]}</i><br><br>` : ''}<b>Hatás:</b> ${STORY_DESC[sid]}<br><span class="small">Napló ${STORY_NO[sid]} – olvassátok fel!</span>`); } // felugró eseménylap (Dave, 2026-12-28)
   G.discard.push(G.row.shift()); G.row.push(drawCard());
   // a gyógynövény nem nő vissza (Dave, 2026-12-27)
   railRoundEnd(); // Vasparipa: forduló végén +1 sín (Dave, 2026-12-28)
+  if (!railDone() && railStopped()) note('A Vasparipa áll', 'Banditák állnak a vonal végén vagy a következő állomáson, ezért ebben a fordulóban nem épült sín. Aki elkergeti őket: +1 GYP, Helldorf +1, és a vasúttársaságtól még +1 GYP.');
 }
 async function railVoteUI() { const V = G.voteNeeded, T = RAIL_VOTE_TXT[V.leg], hv = {};
   const fx = `<ul><li><b>A szerződés szerint</b> – ${T.szerz}: Apacsok +1, Helldorf +1.</li><li><b>Az apacs föld felé</b> – ${T.apacs}: Apacsok −2${V.leg === 'start' ? ' (és felolvassátok a szövetségszegés történetét)' : ''}. Ha a sín indián földre ér, Apacsok −1; az Apacs pueblónál háborús ok.</li></ul><p class="small">A többség dönt. Döntetlennél a legkevesebb GYP-vel álló játékos szavazata dönt.</p>`;

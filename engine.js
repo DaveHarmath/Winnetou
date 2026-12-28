@@ -482,7 +482,7 @@ function arrive(p, node, moved) {
     if (CH[p.ch].hidden) { p.tracks.push(node); if (p.tracks.length > 3) p.tracks.shift(); }
     // vérszövetség
     if (p.ch === 'W' && !p.bb) { const q = G.players.find(q => q !== p && q.pos === node && !(p.bbAsked || []).includes(q.id)); if (q && (q.ch === 'OS' || G.round >= 3)) { if (p.human || q.human) { p.pendingBB = q.id; (p.bbAsked = p.bbAsked || []).push(q.id); } else { p.bb = q.id; log(`Vérszövetség: Winnetou és ${nm(q)}`, 'good'); } } }
-    if (p.hajtincs && node === 'apacs') { p.hajtincs = false; trust('apacs', 2, p); gyp(p, 3, 'hajtincs'); const w = inGame('W'); if (p.ch === 'OS' && w) w.bb = p.id; }
+    if (p.hajtincs && node === 'apacs') { p.hajtincs = false; trust('apacs', 2, p); gyp(p, 3, 'hajtincs'); log(`${nm(p)} átadja a Hajtincset az apacsoknak: +3 GYP, Apacsok +2`, 'good'); const w = inGame('W'); if (p.ch === 'OS' && w) w.bb = p.id; }
   }
   locFunc(p, node);
 }
