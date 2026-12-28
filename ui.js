@@ -43,7 +43,7 @@ async function startGame(lob) {
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
     mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
     story: buildStory(order.length, $('kal').checked), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
-    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: $('simple').checked, step: $('stepmode').checked, lastEvent: null };
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: true, step: $('stepmode').checked, lastEvent: null };
   const humans = [me, ...ais.filter((c, i) => hum[i])];
   order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
@@ -266,7 +266,6 @@ async function humanStep(p) { // egy lépés passzolós módban: 1–2 akció
     p.usedAb = 0; p.placedThisTurn = 0; p.duelled = 0;
     H = { acts: 2, used: p.usedR };
     await pendingAsks(); await pickSpecs(p);
-    if (CH[p.ch].hidden && !G.simple && (!p.dest || p.destOpen)) await pickDest(p);
     if (p.ch === 'OS') await vasokol(p); }
   H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0 };
   while (!over) { H.acts = Math.min(2 - H.step, p.mv + p.la); if (H.acts <= 0) break;
@@ -321,7 +320,6 @@ async function humanTurn(p) {
   if (H.acts < 2) log(`${nm(p)} ebben a körben csak 1 akciót kap`, 'bad');
   await pendingAsks();
   await pickSpecs(p);
-  if (CH[p.ch].hidden && !G.simple && (!p.dest || p.destOpen)) await pickDest(p);
   if (p.ch === 'OS') await vasokol(p);
   while (H.acts > 0 && !over) {
     render(); const a = await nextAction(); if (a.type === 'quit') return; if (a.type === 'end') break;
@@ -603,7 +601,7 @@ $('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addnote')
 function render() {
   if (!G) return; const me = human(); const myTurn = !!H && G.cur === me;
   $('chips').innerHTML = [`${G.round}. forduló`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${rr().n}/${RAIL_LEN} sín${RAIL_LEN - rr().n <= 2 && !railDone() ? ' – HAMAROSAN VÉGE!' : ''}${railStopped() ? ' (banditák állítják meg)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
-  $('tchips').innerHTML = $('chips').innerHTML + (G.simple ? '<span class="chip" title="Egyszerűsített szabályok: nincs titkos úticél és célállomás-tipp, a lábnyomok mutatják az irányt">Egyszerűsített szabályok</span>' : ''); { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
+  $('tchips').innerHTML = $('chips').innerHTML + (false ? '<span class="chip" title="">Egyszerűsített szabályok</span>' : ''); { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
     { const n = rr().n, left = RAIL_LEN - n, st = [5]; const L = RAIL_LEGS[rr().leg]; if (rr().leg !== 'start') st.push(5 + L.legs[0][1]); // sínszámláló (Dave, 2026-12-28)
       $('railbar').className = left <= 2 ? 'end' : ''; $('railbar').innerHTML = `<b><span>🚂 Vasparipa: <big>${n} / ${RAIL_LEN}</big> sín</span><span>${railDone() ? 'kész – vége a játéknak' : left === 1 ? 'még 1 sín: ez az utolsó forduló!' : `még ${left} sín a játék végéig`}${railStopped() ? ' · banditák állítják meg' : ''}</span></b><div class="rb" title="A Vasparipa minden forduló végén 1 sínnel épül; a 15. sínnél vége a játéknak. A keretes mezők állomások.">${Array.from({ length: RAIL_LEN }, (_, i) => `<i class="${i < n ? 'on' : ''}${st.includes(i + 1) || i + 1 === RAIL_LEN ? ' st' : ''}"></i>`).join('')}</div>`; }

@@ -54,7 +54,7 @@ const SPEC_TXT = {
   'W-B1': 'A Vasparipa vonalának végén. Az utolsó sínt elbontod', 'SzerzA': 'A játék végén: ha a Vasparipa legalább egyszer az apacs föld felé fordult +2, indián földre ért +4, az Apacs pueblóig +6 GYP (6 a maximum)', 'W-B2': 'Ahol Santer jelölője, Santer vagy banditák vannak: leveszed / megsebzed / elkergeted',
   'W-B5': 'Kanyon. 3 arany a tóba', 'W-B6': 'Tisztás, háborúban. Feltétel: Apacsok és Komancsok ≥ +1',
   'OS1': 'Vadászterület. Kockadobás: 4+ siker, különben seb', 'OS2': 'Apacs pueblo. Feltétel: Apacsok ≥ +3. Lovat kapsz',
-  'OS4': 'Pecos-gázló. Dobás + fegyverszint ≥ 5: siker, Apacsok +1; különben seb', 'OS11': 'Bárhol. Feltétel: 3 jó nyomolvasás',
+  'OS4': 'Pecos-gázló. Dobás + fegyverszint ≥ 5: siker, Apacsok +1; különben seb', 'OS11': 'Bárhol. Feltétel: 3 jó nyomolvasás Santer jelölőinél',
   'OS12': 'Fort Union. 3 arany, Fort Union +1', 'Henry': 'Kereskedőállomás. Feltétel: vad 2. szintű fegyverrel. Legendás fegyvert kapsz',
   'Trofea': 'Bárhol. Feltétel: 3 legendás állat', 'Hus': 'Kiowa falu. Feltétel: szarvast vagy bölényt ejtettél el, 3 prém. Kiowák +3',
   'SA1': 'Nugget-tsil. Feltétel: 4 arany. Apacsok −1', 'SA3': 'Bárhol. Feltétel: nálad a Henry-karabély',

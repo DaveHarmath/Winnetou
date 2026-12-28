@@ -201,7 +201,7 @@ const SPECS = {
   OS:[SP('OS1', 'A grizzly késsel', 'X', 6, ['vadasz'], () => true, null),
       SP('OS2', 'Hatatitla', 'X', 4, ['apacs'], () => G.trust.apacs >= 3, p => p.horse = true),
       SP('OS4', 'Istenítélet a Pecosban', 'X', 5, ['pecos'], () => true, null),
-      SP('OS11', 'A hű nyomvonal', 'X', 5, null, p => p.st.goodTrack >= 3),
+      SP('OS11', 'A hű nyomvonal', 'X', 5, null, p => (p.st.tokRead || 0) >= 3), // 3 jó nyomolvasás Santer jelölőinél (az úticél-tipp megszűnt, 2026-12-28)
       SP('OS12', 'Aranyszállítmány', 'X', 5, ['fort'], p => p.ar >= 3, p => { p.ar -= 3; trust('fort', 1, p); }),
       SP('Henry', 'Mr. Henry öreg puskája', 'X', 4, ['bolt'], p => p.f.kill2 && p.wl < 3, p => { p.wl = 3; p.legend++; }),
       SP('Trofea', 'A trófeafal', 'X', 8, null, p => p.trophies >= 3),
@@ -469,7 +469,7 @@ function arrive(p, node, moved) {
     if (p.ch === 'M') { const i = G.tokens.findIndex(t => t.node === node); if (i >= 0) { G.tokens.splice(i, 1); p.st.tokRemoved++; } }
     else if (p.ch !== 'S') { const i = G.tokens.findIndex(t => t.node === node); if (i >= 0 && !G.patrols.includes(node)) { const t = G.tokens.splice(i, 1)[0];
       if (inGame('S')) { if (p.human && typeof window !== 'undefined') (p.pendingToks = p.pendingToks || []).push(t); else guessToken(p, t, aiGuessToken(CH[p.ch].nyom ? 2 : 1)); } else triggerToken(p, t); } } // mindenki tippel; nyomolvasó 2 típust mond (Dave, 2026-12-27)
-    if (!G.simple) destGuesses(p, node); // célállomás-tippelés (Dave, 2026-12-27); egyszerűsített módban nincs
+    // a titkos úticél és a célállomás-tipp kikerült a játékból (Dave, 2026-12-28)
     if (p.dest === node) { p.dest = null; p.destOpen = false; } // célba ért: új cél jön
     if (G.kal) kalArrive(p, node); // kaland (Dave, 2026-12-28)
     if (CH[p.ch].hidden) { p.tracks.push(node); if (p.tracks.length > 3) p.tracks.shift(); }
@@ -694,7 +694,7 @@ function takeTurn(p, step) {
   if (p.captive) { if (p.ar + p.pr >= 4) payRansom(p, Math.min(2, p.ar)); else if (!tryEscape(p)) return; }
   acts = 2 - (p.lost || 0); p.lost = 0; p.usedAb = 0; p.duelled = 0; p.placedThisTurn = 0; p.drewThisTurn = 0; }
   const LA = () => !P || p.la > 0, MV = () => !P || p.mv > 0; // passzolós módban két külön keret
-  const spL = () => { acts--; if (P) p.la--; }, spM = n => { acts -= P ? 1 : n; if (P) p.mv--; };
+  const spL = () => { acts--; p.st.acts = (p.st.acts || 0) + 1; if (P) p.la--; }, spM = n => { acts -= P ? 1 : n; p.st.acts = (p.st.acts || 0) + (P ? 1 : n); p.st.moves = (p.st.moves || 0) + (P ? 1 : n); if (P) p.mv--; };
   if (!P) {
   if (tollReady(p) && COMM.includes(p.pos)) placeTollWar(p);
   // Vasököl (ingyenes, fordulónként 1×)
@@ -718,7 +718,7 @@ function takeTurn(p, step) {
     let t = null; const tl = targets(p);
     const stayGoal = p.goal && p.goal.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch'].includes(p.pos) && ['arany', 'prém', 'Hus', 'Henry', 'Liddy'].includes(p.goal.why); // a célba érve ott dolgozik, nem fordul vissza (ingázás javítása, 2026-12-25)
     if (p.goal && (p.goal.node !== p.pos || stayGoal) && p.goalAge < 4 && tl.some(x => x.node === p.goal.node && x.why === p.goal.why)) { t = p.goal; } else { t = chooseTarget(p); p.goal = t; p.goalAge = 0; }
-    if (!G.simple) t = setDestAI(p, t); // kötelező úticél (egyszerűsített módban nincs)
+
     if (MV() && t && t.node !== p.pos && canRide(p)) { const b = railLine().filter(n => n !== p.pos).sort((x, y) => DIST[x][t.node] - DIST[y][t.node])[0]; if (b && DIST[b][t.node] + 1 < DIST[p.pos][t.node] && (b !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)) { if (b === 'kiowa' && p.ch !== 'T' && !p.f.refuge && !p.tollFree) { p.pr--; const tg = inGame('T'); if (tg) tg.pr++; } arrive(p, b, true); log(seen(p) ? `${nm(p)} a Vasparipával → ${NAME[b]}` : `${nm(p)} rejtetten mozog`); spL(); continue; } }
     if (MV() && t && t.node !== p.pos) { const h0 = p.horse; if (P) p.horse = true; const used = moveToward(p, t.node, P ? 1 : acts); p.horse = h0; if (used > 0) { spM(used); continue; } if (used === -2 && LA() && canDraw(p)) { doDraw(p); spL(); continue; } }
     if (LA() && t && t.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch', 'tisztas'].includes(p.pos)) { locFunc(p, p.pos, true); spL(); continue; } // helyben maradás: funkció újra
@@ -827,7 +827,7 @@ function playGame(chars, seed, verbose) {
   SEED = seed;
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 }, mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [],
     taught: {}, deck: baseDeck(), discard: [], row: [], story: buildStory(chars.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose, cannonSold: false,
-    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], step: typeof STEP_MODE !== 'undefined' && !!STEP_MODE };
+    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], simple: true, step: typeof STEP_MODE !== 'undefined' && !!STEP_MODE };
   chars.forEach((c, i) => G.players.push(newPlayer(c, i)));
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel kerül a térképre (Dave, 2026-12-27)
   for (let i = 0; i < 6; i++) G.row.push(drawCard());
