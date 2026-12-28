@@ -102,7 +102,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
   <h2 style="margin-top:6mm">1. A játék célja</h2>
   <p>Minden játékos egy karaktert irányít, és <b>győzelmi pontot (GYP)</b> gyűjt. Pontot küldetésekért, speciális küldetésekért, a karakter képességeiért, harcokért, vasútépítésért és a legendás fegyverekért kapsz.</p>
   <p>Nincs közös cél. A karakterek mást akarnak: Winnetou és Klekih-petra a békéből él, Tangua és Santer a háborúból, Old Shatterhand és Sam Hawkens mindkettőből hasznot húz. A préri sorsa, vagyis hogy béke vagy háború lesz, a játékosok kezében van.</p>
-  <div class="box"><b>A játék vége:</b> ha egy forduló végén valakinek legalább <b>25 GYP</b>-je van (2–3 játékosnál <b>30 GYP</b>), a játék véget ér. Mivel ez mindig a forduló végén történik, mindenki ugyanannyit lép. Ezután jönnek a játék végi pontok, és a legtöbb GYP nyer. Döntetlen megengedett.</div>
+  <div class="box"><b>A játék vége:</b> amikor egy forduló végén elkészül a Vasparipa 15. sínje, a játék véget ér. Mivel ez mindig a forduló végén történik, mindenki ugyanannyit lép. Ezután jönnek a játék végi pontok, és a legtöbb GYP nyer. Döntetlen megengedett.</div>
 
   <h2 style="margin-top:6mm">2. A játék elemei</h2>
   <div class="cols">
@@ -143,7 +143,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
       <li><b>Háborús okok fordulnak:</b> a sárga (friss) háborús okokat pirosra fordítod. Béke idején nem fordulnak.</li>
       <li><b>Esemény:</b> fordítsd fel az eseménypakli felső lapját, és hajtsd végre.</li>
       <li><b>A nyílt sor öregszik:</b> a sor első, vagyis legrégebbi lapja kikerül, a végére új lap jön.</li>
-      <li><b>Vége a játéknak?</b> Ha valaki elérte a célpontot (25 vagy 30 GYP), a játék véget ér. Akkor is vége, ha letelt a 20. forduló (2–3 játékosnál a 24.).</li>
+      <li><b>A Vasparipa épül:</b> +1 sín (ha nincs bandita a vonal végén). Ha állomásra ért: napló, és szükség esetén szavazás (10. fejezet). Ha elkészült a 15. sín, a játék véget ér.</li>
     </ol>
   </div>
   <div class="box green"><h3>Tábortűz</h3><p style="margin:0">Mindenkinek van egy Tábortüze. Egyszer elhasználhatod: <b>+1 akció</b> a körödben. Amikor <b>kitör a háború</b> vagy <b>megkötik a békét</b>, mindenkinek újra fellobban a tüze.</p></div>
@@ -368,10 +368,13 @@ tr:nth-child(even) td { background: #fdf9f1; }
 <!-- ============ VASPARIPA + SANTER ============ -->
 <section class="page">
   <h2>10. A Vasparipa</h2>
-  <p>A Vasparipa a préri felé közeledő vasút: <b>nem építitek akcióval</b>, hanem események és lapok viszik előre (Földmérők az apacs földön, Vasúti munka, A földmérők kísérete, Vasúti koncesszió). A vasút <b>Echo-Cannonból</b> indul, és az indián föld felé épül. Bármelyik irányba építhető, de zónánként 2 szakasz jön: előbb <b>2 a telepes területen</b>, aztán <b>2 a határvidéken</b>, végül <b>2 az indián földön</b>. Összesen 6 szakasz van.</p>
+  <p>A Vasparipa <b>a játék órája</b>. Echo-Cannonból indul, és <b>minden forduló végén 1 sín épül</b>. Amikor elkészül a <b>15. sín</b>, a játék véget ér. Nem építitek akcióval: magától halad, de lassíthatjátok és gyorsíthatjátok.</p>
   <ul>
-    <li><b>Ki fektet sínt?</b> Akinek a lapja vagy eseménye sínt ad, az választja az irányt.</li>
-    <li>Minden indián földre érő szakasz: <b>Apacsok −1</b>. Ha a vonal eléri az Apacs pueblót: háborús ok.</li>
+    <li><b>Útvonal:</b> Echo-Cannon → Helldorf (5 sín) → Vadászterület vagy Komancs tábor (4 sín) → a végállomás (6 sín). Minden elért állomáson felolvassátok a napló bejegyzését.</li>
+    <li><b>Szavazás:</b> Helldorfban és a második állomáson mindenki titokban választ, aztán egyszerre felfeditek. <b>A szerződés szerint</b> (a határvidéken marad): Apacsok +1, Helldorf +1. <b>Az apacs föld felé:</b> Apacsok −2. Az első ilyen döntésnél felolvassátok a szövetségszegés történetét (napló 62). A többség dönt; döntetlennél a legkevesebb GYP-vel álló játékos szavazata dönt.</li>
+    <li><b>Végállomások:</b> Kanyon vagy Vadászterület (a szerződés szerint), Tanácskozás tisztása (indián föld: Apacsok −1), vagy az Apacs puebló (Apacsok −1 és háborús ok).</li>
+    <li><b>Lassítás:</b> ha bandita áll a vonal végén, vagy azon az állomáson, ahová a sín éppen tart, abban a fordulóban nem épül sín. Annak, aki vezet, megéri elkergetni őket. A Railtroublerek eseménye 1 sínt elbont.</li>
+    <li><b>Gyorsítás:</b> a vasúti lapok (Vasúti munka, A földmérők kísérete, Vasúti koncesszió) és a Földmérők eseménye +1 sínt raknak le.</li>
     <li><b>Vonatozás:</b> ha a vonalon állsz, 1 utazás-akcióért bármelyik másik állomására eljuthatsz. Banditák a vonalon megállítják a vonatot.</li>
   </ul>
 
@@ -412,7 +415,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
     <div class="ch"><h3>Santer <span class="tag b">sápadtarcú</span></h3>
       <div class="meta">Helldorf (2 arany, 1 prém) · A: tűzszünet és háború · B: béke</div>
       <p><b>Les</b> (1 akció, körönként egyszer): jelölőt rak le (10. fejezet). Ha valaki belelép, +1 GYP.</p>
-      <p>Ha az Apacs puebloba vagy a Kiowa faluba lép, az ottani bizalom −1. Küldetései: rablás, csempészet, a Henry-karabély, és a Vasparipa „szerződés ellenére” (a játék végén 2, 4 vagy 6 GYP aszerint, meddig jutott a vasút).</p>
+      <p>Ha az Apacs puebloba vagy a Kiowa faluba lép, az ottani bizalom −1. Küldetései: rablás, csempészet, a Henry-karabély, és a Vasparipa „szerződés ellenére” (a játék végén +2 GYP, ha a vasút legalább egyszer az apacs föld felé fordult, +4, ha indián földre ért, +6, ha az Apacs pueblóig).</p>
       <p><b>Játék vége:</b> tűzszünet +3, háború +6.</p></div>
     <div class="ch"><h3>Merril ezredes <span class="tag b">sápadtarcú</span></h3>
       <div class="meta">Fort Union (2 arany, 1 prém) · A: béke és tűzszünet · B: háború · nyíltan mozog</div>
@@ -445,7 +448,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
 <!-- ============ JÁTÉK VÉGE + TESZT ============ -->
 <section class="page">
   <h2>12. A játék vége</h2>
-  <p>A játék egy forduló végén ér véget, ha valakinek legalább <b>25 GYP</b>-je van (2–3 játékosnál <b>30 GYP</b>), vagy ha letelt a 20. forduló (2–3 játékosnál a 24.). Ezután:</p>
+  <p>A játék annak a fordulónak a végén ér véget, amelyikben elkészül a Vasparipa 15. sínje. Ezután:</p>
   <ol>
     <li>Minden <b>legendás fegyver +2 GYP</b>.</li>
     <li><b>Szövetségi bónusz</b> a játék végi állapot szerint (lásd a karakterlapokat).</li>
@@ -489,7 +492,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
         <p>kocka + szint ≥ cél. Legendás fegyver: 2 kocka, a jobbik.</p>
         <p><b>Harc:</b> kocka + fegyver (+1 ágyú) ≥ 3 + katonai érték.<br><b>Vad:</b> nyúl 3 · szarvas 6 · bölény 6 · legendás 6.<br><b>Bánya:</b> por 3 · rög 5 · telér 7.</p></div>
       <div><h3>Forduló vége</h3>
-        <ol><li>Háború, ha egyszerre 2 piros háborús ok van, vagy a feszültség ≤ −5</li><li>Sárga háborús okok → piros (béke idején nem)</li><li>Esemény</li><li>A nyílt sor első lapja ki, új be</li><li>Célpont (25 / 30 GYP)? Vége</li></ol></div>
+        <ol><li>Háború, ha egyszerre 2 piros háborús ok van, vagy a feszültség ≤ −5</li><li>Sárga háborús okok → piros (béke idején nem)</li><li>Esemény</li><li>A nyílt sor első lapja ki, új be</li><li>Vasparipa +1 sín (bandita a vonal végén: nem); a 15. sínnél vége</li></ol></div>
       <div><h3>Béke</h3>
         <p>Békepipa (1 akció), ha a feszültség ≥ +12 és legalább 4 közösség pozitív. Minden háborús ok lekerül.</p>
         <h3>Sebek</h3>

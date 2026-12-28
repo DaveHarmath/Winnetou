@@ -234,7 +234,8 @@ async function loop() {
     if (dead()) return; render();
     G.turnIdx++;
     if (G.turnIdx >= G.players.length) { G.turnIdx = 0; G.roundOn = false; endRound(); render(); await showNotice();
-      if (G.players.some(q => q.gyp >= GOAL()) || G.round >= MAX_ROUNDS()) { applyFinal(); await pushState(); showFinal(); return; }
+      if (G.voteNeeded) { await railVoteUI(); render(); await showNotice(); }
+      if (railDone() || G.round >= MAX_ROUNDS()) { applyFinal(); await pushState(); showFinal(); return; } // a Vasparipa a játék órája (Dave, 2026-12-28)
       if (!MP && !G.over) saveSolo();
       if (G.massacre && G.massacre.r === G.round && !G.massacre.shown) { G.massacre.shown = 1; if (MP) MP.masSeen = G.massacre.r + G.massacre.node; await pushState(); await massacrePopup(); } }
     await pushState();
@@ -247,7 +248,13 @@ function endRound() {
   if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); G.lastEvent = { n: STORY_NEV[sid], d: STORY_DESC[sid], h: STORY_HANG[sid], no: STORY_NO[sid], r: G.round }; log(`Esemény: ${STORY_NEV[sid]} – ${STORY_DESC[sid]}`, 'ev'); }
   G.discard.push(G.row.shift()); G.row.push(drawCard());
   // a gyógynövény nem nő vissza (Dave, 2026-12-27)
+  railRoundEnd(); // Vasparipa: forduló végén +1 sín (Dave, 2026-12-28)
 }
+async function railVoteUI() { const V = G.voteNeeded, T = RAIL_VOTE_TXT[V.leg], hv = {};
+  const fx = `<ul><li><b>A szerződés szerint</b> – ${T.szerz}: Apacsok +1, Helldorf +1.</li><li><b>Az apacs föld felé</b> – ${T.apacs}: Apacsok −2${V.leg === 'start' ? ' (és felolvassátok a szövetségszegés történetét)' : ''}. Ha a sín indián földre ér, Apacsok −1; az Apacs pueblónál háborús ok.</li></ul><p class="small">A többség dönt. Döntetlennél a legkevesebb GYP-vel álló játékos szavazata dönt.</p>`;
+  if (!MP) for (const p of G.players.filter(q => q.human)) hv[p.id] = await ask(`Szavazás: merre épüljön a Vasparipa? (${nm(p)})`, `<p>A vasút elérte: <b>${NAME[V.at]}</b>.</p>${fx}`, [{ l: 'A szerződés szerint', v: 'szerz' }, { l: 'Az apacs föld felé', v: 'apacs' }]);
+  railVote(hv); const v = G.rr.votes[G.rr.votes.length - 1], vs = G.players.map(p => `${esc(nm(p))}: ${(hv[p.id] || aiRailVote(p)) === 'apacs' ? 'apacs föld' : 'szerződés'}`).join(', ');
+  note('A szavazás eredménye', `${vs}. → A Vasparipa ${v.pick === 'szerz' ? 'a szerződés szerint halad tovább' : 'az apacs föld felé fordul'}.`); }
 function applyFinal() { G.over = true;
   G.players.forEach(p => { if (p.legend) gyp(p, 2 * p.legend, 'legendás fegyver'); }); endBonus();
   const r = [...G.players].sort((a, b) => b.gyp - a.gyp); log(`Vége! Győztes: ${nm(r[0])} (${r[0].gyp} GYP)`, 'big'); }
@@ -550,7 +557,7 @@ $('note').addEventListener('keydown', e => { if (e.key === 'Enter') $('addnote')
 // ---------- rajzolás ----------
 function render() {
   if (!G) return; const me = human(); const myTurn = !!H && G.cur === me;
-  $('chips').innerHTML = [`${G.round}. forduló (legfeljebb ${MAX_ROUNDS()})${G.round >= MAX_ROUNDS() - 1 ? ' – UTOLSÓ ELŐTTI vagy UTOLSÓ!' : ''}`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${G.rail}/6${railBlocked() ? ' (banditák zárják)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
+  $('chips').innerHTML = [`${G.round}. forduló`, STATE[G.state], `Bizalom összesen: ${sum() > 0 ? '+' : ''}${sum()}`, `Háborús ok: ${G.war.length}`, `Vasparipa: ${rr().n}/${RAIL_LEN} sín${RAIL_LEN - rr().n <= 2 && !railDone() ? ' – HAMAROSAN VÉGE!' : ''}${railStopped() ? ' (banditák állítják meg)' : ''}`].map(t => `<span class="chip">${t}</span>`).join('');
   $('tchips').innerHTML = $('chips').innerHTML + (G.simple ? '<span class="chip" title="Egyszerűsített szabályok: nincs titkos úticél és célállomás-tipp, a lábnyomok mutatják az irányt">Egyszerűsített szabályok</span>' : ''); { const sc = $('tchips').children[1]; if (sc) sc.classList.add('st-' + G.state); }
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 24 * 100));
     $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${G.state === 'beke' ? 'béke van' : G.state === 'haboru' ? 'háború van' : peaceReady() ? 'béke köthető' : s >= PEACE_SUM ? `béke: még ${PEACE_POS - positives()} pozitív közösség kell` : s <= WAR_SUM ? 'háborús ok esetén háború!' : `béke +${PEACE_SUM}-nél, háború ${WAR_SUM}-nél vagy 2 piros oknál`}</span></b><div class="bar"><span class="mk" style="left:${at(-4)}%">⚔ −4 háború</span><span class="mk" style="left:${at(8)}%">☮ +8 béke</span><i style="left:${at(s)}%"></i></div>`; }
@@ -606,9 +613,9 @@ function render() {
   { const hc = [...$('hand').children], n = hc.length; hc.forEach((el, i) => { el.style.setProperty('--d', (i - (n - 1) / 2).toFixed(2)); el.style.setProperty('--z', i + 1); }); }
   // játékosok
   { const goal = GOAL(), sp = p => p.specs.filter(s => s.done).length, z = v => v ? v : `<span class="z">0</span>`;
-    $('score').innerHTML = `<table><thead><tr><th>Játékos</th><th>GYP (cél ${goal})</th><th>Arany</th><th>Prém</th><th>Fegyver</th><th>Bányász</th><th>Seb</th><th>Kéz</th><th>Spec. kész</th><th>Oldal</th><th>Hol van</th></tr></thead><tbody>${G.players.map(p => `<tr class="${p === G.cur ? 'cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><td>${p === G.cur ? '▶ ' : ''}<span class="dot"></span><b>${esc(nm(p))}</b></td><td><span class="gyp">${p.gyp}</span><span class="bar"><i style="width:${Math.min(100, p.gyp / goal * 100)}%"></i></span></td><td>${z(p.ar)}</td><td>${z(p.pr)}</td><td>${p.wl}</td><td>${p.ml || 1}</td><td>${p.wounds ? p.wounds + '/3' : '<span class="z">–</span>'}</td><td>${p.hand.length}</td><td>${z(sp(p))}</td><td>${p.side === 'A' ? 'A' : p.side === 'B' ? 'B' : '–'}</td><td>${seen(p) ? NAME[p.pos] : '<span class="z">rejtve</span>'}</td></tr>`).join('')}</tbody></table>`;
-    const goalP = p => Math.min(100, p.gyp / goal * 100);
-    const seat = p => `<div class="seat${p === G.cur ? ' cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><div class="sh"><span class="dot"></span><b>${esc(nm(p))}</b>${p === G.cur ? '<span class="turn">soron</span>' : ''}<span class="sg">${p.gyp}<small> / ${goal} GYP</small></span></div>
+    $('score').innerHTML = `<table><thead><tr><th>Játékos</th><th>GYP</th><th>Arany</th><th>Prém</th><th>Fegyver</th><th>Bányász</th><th>Seb</th><th>Kéz</th><th>Spec. kész</th><th>Oldal</th><th>Hol van</th></tr></thead><tbody>${G.players.map(p => `<tr class="${p === G.cur ? 'cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><td>${p === G.cur ? '▶ ' : ''}<span class="dot"></span><b>${esc(nm(p))}</b></td><td><span class="gyp">${p.gyp}</span><span class="bar"><i style="width:${Math.min(100, p.gyp / goal * 100)}%"></i></span></td><td>${z(p.ar)}</td><td>${z(p.pr)}</td><td>${p.wl}</td><td>${p.ml || 1}</td><td>${p.wounds ? p.wounds + '/3' : '<span class="z">–</span>'}</td><td>${p.hand.length}</td><td>${z(sp(p))}</td><td>${p.side === 'A' ? 'A' : p.side === 'B' ? 'B' : '–'}</td><td>${seen(p) ? NAME[p.pos] : '<span class="z">rejtve</span>'}</td></tr>`).join('')}</tbody></table>`;
+    const top = Math.max(1, ...G.players.map(q => q.gyp)), goalP = p => Math.min(100, p.gyp / top * 100);
+    const seat = p => `<div class="seat${p === G.cur ? ' cur' : ''}${p === me ? ' me' : ''}" style="--c:${COLOR[p.ch]}"><div class="sh"><span class="dot"></span><b>${esc(nm(p))}</b>${p === G.cur ? '<span class="turn">soron</span>' : ''}<span class="sg">${p.gyp}<small> GYP</small></span></div>
       <div class="bar"><i style="width:${goalP(p)}%"></i></div>
       <div class="sr">${[['🪙', p.ar, 'arany', 'Arany'], ['🦫', p.pr, 'prém', 'Prém'], ['⚔️', p.wl, 'fegyver', 'Fegyverszint'], ['⛏️', p.ml || 1, 'bányász', 'Bányászszint'], ['🩸', p.wounds + '/3', 'seb', 'Sebek (3-nál kiesel egy körre)', !p.wounds], ['⭐', sp(p), 'speciális', 'Kész speciális küldetés', !sp(p)], ['🏆', p.trophies || 0, 'trófea', 'Trófea', !p.trophies], ['🔥', p.fire ? 'ég' : 'ki', 'tábortűz', p.fire ? 'Tábortűz még ég: +1 akció egyszer' : 'Tábortűz már kialudt', !p.fire]].map(([ic, v, l, t, off]) => `<span class="st${off ? ' off' : ''}" title="${t}"><i>${ic}</i><b>${v}</b><small>${l}</small></span>`).join('')}</div>
       <div class="sr2"><span class="backs" title="Lapok a kézben">${'<i></i>'.repeat(p.hand.length)}</span>${p.hand.length} lap · ${SIDE[p.side]} · ${seen(p) ? NAME[p.pos] : 'rejtve'}</div></div>`;
@@ -710,7 +717,9 @@ function drawMap(me, myTurn) {
     <path d="M150 30 C190 150 160 260 210 390 C250 480 260 560 300 640" fill="none" stroke="var(--sky)" stroke-width="7" opacity=".35"/>`;
   EDGES.forEach(([a, b, c]) => { const [x1, y1] = POS[a], [x2, y2] = POS[b]; s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="${c > 1 ? 3 : 4}" ${c > 1 ? 'stroke-dasharray="10 8"' : ''} opacity=".7"/>`; });
   { const RL = railLine(); for (let i = 1; i < RL.length; i++) { const [ax, ay] = POS[RL[i - 1]], [bx, by] = POS[RL[i]], L0 = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L0, uy = (by - ay) / L0; // Vasparipa a térképen: a vonal mezőről mezőre (Dave, 2026-12-25)
-      s += `<g><title>Vasparipa: ${G.rail}/6 sín (${NAME[RL[i - 1]]} – ${NAME[RL[i]]})</title><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#c9a46a" stroke-width="12" stroke-dasharray="3 4"/><line x1="${ax - uy * 4}" y1="${ay + ux * 4}" x2="${bx - uy * 4}" y2="${by + ux * 4}" stroke="#f2ead8" stroke-width="2.5"/><line x1="${ax + uy * 4}" y1="${ay - ux * 4}" x2="${bx + uy * 4}" y2="${by - ux * 4}" stroke="#f2ead8" stroke-width="2.5"/></g>`; } }
+      s += `<g><title>Vasparipa: ${rr().n}/${RAIL_LEN} sín (${NAME[RL[i - 1]]} – ${NAME[RL[i]]})</title><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#c9a46a" stroke-width="12" stroke-dasharray="3 4"/><line x1="${ax - uy * 4}" y1="${ay + ux * 4}" x2="${bx - uy * 4}" y2="${by + ux * 4}" stroke="#f2ead8" stroke-width="2.5"/><line x1="${ax + uy * 4}" y1="${ay - ux * 4}" x2="${bx + uy * 4}" y2="${by - ux * 4}" stroke="#f2ead8" stroke-width="2.5"/></g>`; }
+    const x = railNext(); if (x) { const [ax, ay] = POS[x.from], [bx, by] = POS[x.to], f = x.s / x.len, cx = ax + (bx - ax) * f, cy = ay + (by - ay) * f; // épülő szakasz + a még hátralévő (halvány)
+      s += `<g><title>Vasparipa épül: ${NAME[x.from]} → ${NAME[x.to]} (${x.s}/${x.len}), összesen ${rr().n}/${RAIL_LEN} sín</title><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#c9a46a" stroke-width="5" stroke-dasharray="2 9" opacity=".55"/>${x.s ? `<line x1="${ax}" y1="${ay}" x2="${cx}" y2="${cy}" stroke="#c9a46a" stroke-width="12" stroke-dasharray="3 4"/>` : ''}<circle cx="${cx}" cy="${cy}" r="7" fill="#3a2a1a" stroke="#f2ead8" stroke-width="2"/></g>`; } }
   NODES.forEach(n => {
     const [x, y] = POS[n]; const go = R[n]; const com = COMM.includes(n);
     s += `<g class="node${go ? ' go' : ''}" ${go ? `data-a="move" data-v="${n}" role="button" tabindex="0" aria-label="Utazás ide: ${NAME[n]}"` : ''}>

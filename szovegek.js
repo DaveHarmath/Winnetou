@@ -51,7 +51,7 @@ const EQUIP_WHERE = 'Kijátszás ott, ahol használod: fegyver és ágyú bárho
 const SPEC_TXT = {
   'W-A3': 'Ahol a foglyok vannak. Helldorf +2', 'W-A4': 'Fort Union. Feltétel: bizalomösszeg ≥ +12 és 4 pozitív közösség. Békét köt',
   'W-A5': 'Ahol háborús ok van: leveszed', 'W-A6': 'Tisztás. Feltétel: egy indián és egy telepes közösség ≥ +2',
-  'W-B1': 'A Vasparipa vonalának végén. Az utolsó sínt elbontod', 'SzerzA': 'A játék végén: ha a Vasparipa a határvidékig jutott +2, indián földig +4, az Apacs puebloig +6 GYP (6 a maximum)', 'W-B2': 'Ahol Santer jelölője, Santer vagy banditák vannak: leveszed / megsebzed / elkergeted',
+  'W-B1': 'A Vasparipa vonalának végén. Az utolsó sínt elbontod', 'SzerzA': 'A játék végén: ha a Vasparipa legalább egyszer az apacs föld felé fordult +2, indián földre ért +4, az Apacs pueblóig +6 GYP (6 a maximum)', 'W-B2': 'Ahol Santer jelölője, Santer vagy banditák vannak: leveszed / megsebzed / elkergeted',
   'W-B5': 'Kanyon. 3 arany a tóba', 'W-B6': 'Tisztás, háborúban. Feltétel: Apacsok és Komancsok ≥ +1',
   'OS1': 'Vadászterület. Kockadobás: 4+ siker, különben seb', 'OS2': 'Apacs pueblo. Feltétel: Apacsok ≥ +3. Lovat kapsz',
   'OS4': 'Pecos-gázló. Dobás + fegyverszint ≥ 5: siker, Apacsok +1; különben seb', 'OS11': 'Bárhol. Feltétel: 3 jó nyomolvasás',

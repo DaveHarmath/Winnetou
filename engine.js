@@ -321,7 +321,7 @@ function warDeck() { return [E('Ágyú', { ar: 2 }, p => p.cannon = true, 'canno
 // ---------- harc ----------
 // Győzelmi cél a játékosszám szerint (Dave, 2026-12-22): 2–3 fő 30 GYP, 4+ fő 25 GYP
 const GOAL = () => G.players.length <= 3 ? 30 : 25;
-const MAX_ROUNDS = () => G.players.length <= 3 ? 24 : 20; // fordulóplafon (biztonsági határ)
+const MAX_ROUNDS = () => 30; // biztonsági határ; a játék órája a Vasparipa (Dave, 2026-12-28)
 // Sínépítés ára: 2 arany, dinamittal 1, háborúban +1 (Dave, 2026-12-25)
 const railCost = p => (p.dyn ? 1 : 2) + (G.state === 'haboru' ? 1 : 0); // háborúban is lehet építeni, de 1 arannyal drágább (Dave, 2026-12-25)
 // Vasparipa (Dave, 2026-12-25): Echo-Cannonból indul, bármerre építhető, zónánként 2 sín: telepes → határvidék → indián (6 sín).
@@ -331,16 +331,55 @@ const ZONE_NEV = { T: 'telepes terület', K: 'határvidék', I: 'indián föld' 
 const railLine = () => G.railLine || (G.railLine = ['echo']);
 function railFeasible(L) { const k = L.length - 1; if (k >= 6) return true; return ADJ[L[k]].some(e => e.c === 1 && !L.includes(e.to) && ZONE[e.to] === RAIL_ZONES[k] && railFeasible(L.concat(e.to))); }
 function railOptions() { const L = railLine(), k = L.length - 1; if (k >= 6) return []; return ADJ[L[k]].filter(e => e.c === 1 && !L.includes(e.to) && ZONE[e.to] === RAIL_ZONES[k] && railFeasible(L.concat(e.to))).map(e => e.to); }
-function layRail(p, to, force) { const L = railLine(), o = railOptions(); if (!o.length) return false;
+// ---------- Vasparipa = a játék órája (Dave, 2026-12-28) ----------
+// Minden forduló végén +1 sín (ha nincs banda a vonalon). 15 sínnél kész: vége a játéknak. Két elágazásnál a játékosok szavaznak:
+// a szerződés szerint (Apacsok +1, Helldorf +1) vagy az apacs föld felé (Apacsok −2; indián földön minden állomás Apacsok −1; az Apacs puebló: háborús ok).
+const RAIL_LEN = 15;
+const RAIL_LEGS = { // útvonal: Echo-Cannon → Helldorf (szavazás) → Vadászmező vagy Komancs tábor (szavazás) → vég
+  start: { legs: [['helldorf', 5]], vote: { szerz: 'd', apacs: 'e' }, nap: 61 },
+  d: { legs: [['vadasz', 4]], vote: { szerz: 'dk', apacs: 'dt' }, nap: 63 },
+  e: { legs: [['komancs', 4]], vote: { szerz: 'ev', apacs: 'ea' }, nap: 64 },
+  dk: { legs: [['kanyon', 6]], nap: 65 }, dt: { legs: [['tisztas', 6]], nap: 67 },
+  ev: { legs: [['vadasz', 6]], nap: 68 }, ea: { legs: [['apacs', 6]], nap: 66 } };
+const RAIL_VOTE_TXT = { start: { szerz: 'dél felé, a Vadászmező irányába (a szerződés szerint)', apacs: 'nyugatra, a Komancs tábor felé – az apacs föld határára' },
+  d: { szerz: 'a Kanyon felé (a szerződés szerint)', apacs: 'a Tanácskozás tisztására, az indián földre' },
+  e: { szerz: 'vissza délre, a Vadászmezőre (a szerződés szerint)', apacs: 'egyenesen az Apacs pueblóig' } };
+function note(t, s) { G.notice = G.notice ? { t: G.notice.t, s: `${G.notice.s}<br><br><b>${t}</b><br>${s}` } : { t, s }; }
+function rr() { if (!G.rr) G.rr = { leg: 'start', i: 0, s: 0, n: 0, votes: [] }; return G.rr; }
+const railDone = () => rr().n >= RAIL_LEN;
+function railNext() { const R = rr(), L = RAIL_LEGS[R.leg]; return L && L.legs[R.i] ? { from: railLine()[railLine().length - 1], to: L.legs[R.i][0], len: L.legs[R.i][1], s: R.s } : null; }
+function railStep(why) { const R = rr(); if (railDone() || G.voteNeeded) return false; const L = RAIL_LEGS[R.leg], seg = L.legs[R.i]; if (!seg) return false;
+  R.n++; R.s++; G.rail = R.n; log(`Vasparipa: ${R.n}/${RAIL_LEN} sín${why ? ' (' + why + ')' : ''}`, 'ev');
+  if (R.s >= seg[1]) { const to = seg[0]; railLine().push(to); R.s = 0; R.i++; log(`A Vasparipa eléri: ${NAME[to]}`, 'ev');
+    if (ZONE[to] === 'I') { trust('apacs', -1); log('A sín indián földre ér: Apacsok −1', 'bad'); }
+    if (to === 'apacs') { addWarCause('apacs'); log('A Vasparipa az Apacs puebló alá ér: háborús ok', 'bad'); }
+    if (R.i >= L.legs.length) note(`A Vasparipa eléri: ${NAME[to]}`, `Olvassátok fel a napló ${L.nap}. bejegyzését.${L.vote ? ' Utána szavaztok, merre épüljön tovább.' : ''}`);
+    if (R.i >= L.legs.length && L.vote) G.voteNeeded = { at: to, leg: R.leg }; }
+  if (railDone()) { log('A Vasparipa elkészült – ez az utolsó forduló vége.', 'big'); note('A Vasparipa elkészült!', 'A sín végigért: a játék ennek a fordulónak a végén véget ér.'); } return true; }
+function railBack() { const R = rr(); if (R.s > 0) { R.s--; R.n--; G.rail = R.n; log(`A Vasparipa egy sínje elbontva (${R.n}/${RAIL_LEN})`, 'good'); } }
+const railHead = () => { const L = railLine(), x = railNext(); return [L[L.length - 1]].concat(x ? [x.to] : []); };
+const railStopped = () => G.bandits.some(b => railHead().includes(b.node));
+function railRoundEnd() { if (railDone()) return; if (railStopped()) { log('Banditák a vonalon: ebben a fordulóban nem épül sín', 'bad'); return; } railStep(); }
+function aiRailVote(p) { const b = END_BONUS[p.ch] || {}; return (b.haboru || 0) > (b.beke || 0) ? 'apacs' : 'szerz'; }
+function railVote(humanVotes) { const V = G.voteNeeded; if (!V) return null; const vs = G.players.map(p => (humanVotes && humanVotes[p.id]) || aiRailVote(p));
+  const a = vs.filter(v => v === 'apacs').length, s = vs.length - a; let pick = a > s ? 'apacs' : s > a ? 'szerz' : null, tie = '';
+  if (!pick) { const low = G.players.slice().sort((x, y) => x.gyp - y.gyp)[0]; pick = vs[low.id]; tie = ` (döntetlen: ${nm(low)} dönt, a legkevesebb GYP-vel)`; }
+  const R = rr(); R.votes.push({ at: V.at, pick, a, s }); R.leg = RAIL_LEGS[V.leg].vote[pick]; R.i = 0; R.s = 0; G.voteNeeded = null;
+  log(`Szavazás a Vasparipáról (${NAME[V.at]}): szerződés szerint ${s}, apacs föld felé ${a}${tie} → ${pick === 'szerz' ? 'a szerződés szerint halad' : 'az apacs föld felé fordul'}`, 'big');
+  if (pick === 'szerz') { trust('apacs', 1); trust('helldorf', 1); } else { trust('apacs', -2); if (!R.broke) { R.broke = true; log('A szövetségszegés (napló 62): a vasút megszegi az apacsokkal kötött szerződést', 'bad'); note('A szövetségszegés', 'A vasút megszegi az apacsokkal kötött szerződést. Olvassátok fel a napló 62. bejegyzését. Apacsok −2.'); } }
+  return pick; }
+function layRail(p) { return railStep(p ? nm(p) : 'esemény'); } // lapok és események gyorsítják
+function layRailOld(p, to, force) { const L = railLine(), o = railOptions(); if (!o.length) return false;
   if (!force && !to && p && p.human && typeof window !== 'undefined') { p.railAsk = (p.railAsk || 0) + 1; return true; } /* az ember maga választ irányt (Dave, 2026-12-25) */ if (!o.includes(to)) to = o.slice().sort((a, b) => DIST[a].apacs - DIST[b].apacs)[0];
   L.push(to); G.rail = L.length - 1; if (p) p.st.rail++; log(`Vasparipa: új sín → ${NAME[to]} (${G.rail}/6)`);
   if (ZONE[to] === 'I') { trust('apacs', -1, p); log('A sín indián földre ér: Apacsok −1', 'bad'); }
   if (to === 'apacs') addWarCause('apacs', p); return true; }
-function removeRail() { const L = railLine(); if (L.length > 1) { const n = L.pop(); G.rail = L.length - 1; log(`A Vasparipa utolsó sínje elbontva (${NAME[n]})`, 'good'); } }
+function removeRail() { railBack(); }
+function removeRailOld() { const L = railLine(); if (L.length > 1) { const n = L.pop(); G.rail = L.length - 1; log(`A Vasparipa utolsó sínje elbontva (${NAME[n]})`, 'good'); } }
 const railBlocked = () => G.bandits.some(b => railLine().includes(b.node));
 const canRide = p => G.rail > 0 && railLine().includes(p.pos) && !railBlocked();
 const canBuildRail = p => false; // nincs sínépítő akció (Dave, 2026-12-28): a Vasparipát események és lapok viszik előre
-function railEndPts() { const L = railLine(); if (L.includes('apacs')) return 6; const z = ZONE[L[L.length - 1]]; return z === 'I' ? 4 : z === 'K' ? 2 : 0; }
+function railEndPts() { const L = railLine(); if (L.includes('apacs')) return 6; if (L.some(n => ZONE[n] === 'I')) return 4; return (rr().votes || []).some(v => v.pick === 'apacs') ? 2 : 0; }
 const APACHE_SIDE = ['W', 'N', 'K'];
 // Fogság: a kör elején 2 nyersanyagért szabad, vagy dob: 5–6 megszökik, különben kimarad a köre (Dave, 2026-12-21)
 const ESCAPE = 5;
@@ -570,7 +609,6 @@ function targets(p) {
     if (id === 'NA1' || id === 'NB2') G.players.filter(q => q !== p && q.wounds > 0).forEach(q => add(q.pos, g * 0.8, 'gyógyít'));
     if (id === 'Zold' || id === 'TB4') G.players.filter(q => q !== p).forEach(q => add(q.pos, g * 0.4, id));
     if (id === 'Foldm' && p.ar >= 2) add('echo', g, id);
-    if (id === 'SzerzA' && railOptions().length && p.ar >= railCost(p)) add('echo', g * 0.6, id);
     if (id === 'Trofea' && G.legend && p.wl >= 2) add(G.legend.node, g, id);
   });
   p.hand.forEach(c => { if (c.k === 'm' && c.ok(p)) c.loc.forEach(l => add(l, c.gyp * (canPay(p, c.cost) ? 1 : 0.4), c.n));
@@ -585,6 +623,8 @@ function targets(p) {
   if (G.legend && p.wl >= 2 && p.wounds < 2 && !skipBison) add(G.legend.node, 4.5, 'legenda');
   // karakterképességek célpontjai
   if (p.ch === 'W' || (p.ch === 'K' && p.side === 'A')) COMM.forEach(c => { if (p.ch === 'K' ? !G.taught[c] : G.trust[c] < 3) add(c, p.ch === 'K' ? 2.2 : 1.4, 'közösség'); });
+  // a vonalat megállító banda: az élen állónak érdeke elkergetni (Dave, 2026-12-28)
+  if (p.ch !== 'S' && p.wl >= 1 && !railDone()) { const lead = G.players.every(q => q.gyp <= p.gyp); G.bandits.filter(b => railHead().includes(b.node)).forEach(b => add(b.node, lead ? 5 : 2.5, 'vasút-banda')); }
   if (p.ch === 'T' && p.side === 'A') INDIAN.forEach(c => { if (G.trust[c] > -4) add(c, 1.5, 'uszítás'); });
   if (p.ch === 'N') { if (p.herbs < 6) Object.keys(G.herbMap).forEach(n => { if (G.herbMap[n] > 0) add(n, p.herbs < 2 ? 1.6 : 1.1, 'gyógynövény'); }); if (p.herbs >= 2) add('bolt', 1.2 + p.herbs * 0.4, 'gyógyszer'); if (p.med > 0) add('bolt', 2, 'gyógyszer'); G.players.filter(q => q !== p && q.wounds > 0).forEach(q => add(q.pos, 1.5, 'gyógyít')); }
   if (p.ch === 'SH') G.players.filter(q => q !== p).forEach(q => add(q.pos, 0.8, 'mentor'));
@@ -648,7 +688,7 @@ function takeTurn(p) {
     if (sellEquip(p)) { acts--; continue; }
     if (peaceMove(p)) { acts--; continue; }
     if (aiRemovesWar(p) && G.war.some(w => w.node === p.pos)) { removeWar(p); acts--; continue; }
-    if (banditAt(p.pos) && p.ch !== 'S' && p.wl >= 2 && p.wounds < 2) { chaseBandit(p); acts--; continue; }
+    if (banditAt(p.pos) && p.ch !== 'S' && (p.wl >= 2 || (p.wl >= 1 && railHead().includes(p.pos))) && p.wounds < 2) { chaseBandit(p); acts--; continue; }
     { const q = duelTargets(p).filter(q => q.ar + q.pr >= 1 && p.wl >= q.wl && p.wounds < 2 && (!CH[p.ch].peace || G.state === 'haboru')).sort((x, y) => (y.ar + y.pr) - (x.ar + x.pr))[0];
       if (q && !p.duelled) { p.duelled = 1; challenge(p, q); acts--; continue; } }
     if (canAttack(p) && !CH[p.ch].peace && p.wounds < 2 && (CH[p.ch].ind ? SETTLER.includes(p.pos) : INDIAN.includes(p.pos)) && 3.5 + p.wl + (p.cannon ? 1 : 0) >= attackTarget(p.pos)) { attackComm(p); acts--; continue; }
@@ -697,7 +737,7 @@ const STORY = [ // könyvhű eseménypakli (lore-kutatás 2026-12-27, Dave válo
   g => { if (G.fogoly) { G.fogoly = null; trust('helldorf', 1); log('A foglyokat kicserélik, hazatérnek'); } trust('kiowa', 1); },
   g => { if (G.state === 'haboru') return; if (G.war.length) { const i = G.war.findIndex(w => w.age >= 1); const w = G.war.splice(i >= 0 ? i : 0, 1)[0]; log(`Örök béke: a háborús ok lekerül (${NAME[w.node]})`, 'good'); } trust('komancs', 1); },
   g => { if (G.state === 'haboru') return; trust('fort', 1); trust('apacs', 1); },
-  g => { const n = railLine().length; layRail(null); const L = railLine(); trust('helldorf', 1); if (L.length > n && ZONE[L[L.length - 1]] !== 'I') trust('apacs', -1); },
+  g => { layRail(null); trust('helldorf', 1); trust('apacs', -1); },
   g => { G.players.filter(p => p.pos === 'vadasz').forEach(p => wound(p, 'préritűz')); G.bandits = G.bandits.filter(b => b.node !== 'vadasz'); if (G.legend && G.legend.node === 'vadasz') { const to = ADJ.vadasz[0].to; G.legend.node = to; log(`A préritűz elől a legendás állat ide menekül: ${NAME[to]}`); } },
   // láncok és kalandok (Dave, 2026-12-28)
   g => { addWarCause('nugget'); trust('apacs', -1); G.players.filter(p => p.pos === 'nugget').forEach(p => wound(p, 'les')); const s = inGame('S'); if (s) { gyp(s, 2, 'aranyút'); G.bosszu = true; log('Intschu-tschunát lelövik az aranyúton – Santer lövése volt. Santer +2 GYP. Bosszú: aki Santert párbajban legyőzi, +2 GYP (játékosonként egyszer)', 'bad'); } else { addBandit('nugget'); G.santerBanda = 'nugget'; log('Intschu-tschunát lelövik az aranyúton. A merénylők a Nugget-tsilnél rejtőznek: aki elkergeti őket, +2 GYP', 'bad'); } },
@@ -780,7 +820,8 @@ function playGame(chars, seed, verbose) {
     const sid = G.story.shift(); if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); log('esemény: ' + STORY_NEV[sid]); }
     G.discard.push(G.row.shift()); G.row.push(drawCard());
     // a gyógynövény nem nő vissza: csak ott van, amíg Nscho-tschi fel nem veszi (Dave, 2026-12-27)
-        if (G.players.some(p => p.gyp >= GOAL())) break;
+    railRoundEnd(); if (G.voteNeeded) railVote(null);
+    if (railDone()) break; // a Vasparipa elkészült: vége (Dave, 2026-12-28)
   }
   G.players.forEach(p => { if (p.legend) gyp(p, 2 * p.legend, 'legendás fegyver'); }); endBonus();
   const ranked = [...G.players].sort((a, b) => b.gyp - a.gyp);
