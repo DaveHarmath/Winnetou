@@ -695,7 +695,7 @@ const ACT_HELP = { kal: 'A kalandod következő lépése ezen a mezőn.', kaltak
   fire: 'A tábortűz egyszer +1 akciót ad. Háború kitörésekor és békekötéskor mindenkié újra ég.', blind: 'Lakott helyen 2 lapot húzol a húzópakliból (a nyílt sorból 1 lapot is elvehetsz helyette).',
   spec: 'Teljesíted ezt a speciális küldetésedet, és megkapod a pontját.', ab: 'A karaktered saját képessége.', peace: 'Elszívod a békepipát: BÉKE lesz. Feltétel: a bizalmak összege legalább +12, és legalább 4 közösség bizalma pozitív.',
   unwar: 'Leveszed a mezőn lévő háborús okot, mielőtt kitörne miatta a háború.', vasokol: 'Old Shatterhand ingyenes képessége körönként egyszer: egy itt álló játékostól elveszel 1 lapot, vagy megsebzed.',
-  bandit: 'Harc a banditák ellen (kocka + fegyver). Siker: +1 GYP és Helldorf +1. Kudarc: sebet kapsz.', duel: 'Párbaj egy itt álló játékossal (kocka + fegyverszint). A győztes elvesz 1 nyersanyagot, a vesztes sebet kap.',
+  bandit: 'Harc a banditák ellen (kocka + fegyver). Siker: +1 GYP és Helldorf +1; ha a banda a Vasparipát állította meg, még +1 GYP. Kudarc: sebet kapsz.', duel: 'Párbaj egy itt álló játékossal (kocka + fegyverszint). A győztes elvesz 1 nyersanyagot, a vesztes sebet kap.',
   attack: 'Háborúban megtámadod ezt a közösséget. Győzelem: GYP, de a bizalom csökken.', end: 'Befejezed a körödet; a fel nem használt akciók elvesznek.', loc: 'A helyszín akció nélküli lehetősége.' };
 function compactPrompt() { const P = $('prompt'); if (!P) return;
   P.querySelectorAll('button').forEach(b => { if (b.dataset.c || b.id) return; b.dataset.c = 1; const full = b.textContent.replace(/\s+/g, ' ').trim(); const m = full.match(/^(.*?)\s*\(/);
