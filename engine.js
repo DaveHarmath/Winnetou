@@ -670,41 +670,65 @@ function peaceMove(p) { // pipa-elszívás
   if (p.ch === 'W' && hasSpec(p, 'W-A4') && DIST[p.pos].fort <= 2) return false; // inkább a fortban, pontért
   log(`${nm(p)} elszívja a békepipát`, 'good'); makePeace(p); p.st.peaceMade++; return true;
 }
-function takeTurn(p) {
+// ---------- Passzolós fordulók (Dave, 2026-12-28, kipróbálható mód) ----------
+// Fordulónként: 2 mozgás (+1 lóval; 1 mozgással 1–2 mezőt mész) és 4 helyszíni akció. Lépésenként 1–2 akció, körbe; bármikor passzolhatsz.
+// Ha mindenki passzolt: vége a fordulónak. Aki először passzolt, az kezdi a következőt.
+const STEP_MV = 2, STEP_LA = 4;
+function stepRoundStart() { G.players.forEach(p => { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
+function stepPass(p) { if (p.passed) return; p.passed = true; if (G.firstPass == null) G.firstPass = p.id; log(`${nm(p)} passzol (pihen a forduló végéig)`); }
+function turnStart(p) {
+  if (p.skip) { p.skip = 0; return false; }
+  if (p.captive) { if (p.ar + p.pr >= 4) payRansom(p, Math.min(2, p.ar)); else if (!tryEscape(p)) return false; }
+  p.lost = 0; p.usedAb = 0; p.duelled = 0; p.placedThisTurn = 0; p.drewThisTurn = 0;
+  if (tollReady(p) && COMM.includes(p.pos)) placeTollWar(p);
+  if (p.ch === 'OS') { const q = G.players.find(q => q !== p && q.pos === p.pos); if (q) { log(`${nm(p)} Vasököl: ${nm(q)}`); if (q.ch === 'SH' && hasSpec(q, 'Kotel')) complete(q, 'Kotel'); else if (q.hand.length && p.hand.length < 5) { addHand(p, q.hand.splice(Math.floor(rnd() * q.hand.length), 1)[0]); } else wound(q, 'Vasököl'); } }
+  return true; }
+function aiStep(p) { if (!p.started) { p.started = 1; if (!turnStart(p)) { stepPass(p); return; } }
+  if (p.mv + p.la <= 0) { stepPass(p); return; }
+  const n0 = p.mv + p.la; takeTurn(p, true); if (p.mv + p.la >= n0) stepPass(p); else if (p.mv + p.la <= 0) stepPass(p); }
+function takeTurn(p, step) {
+  const P = step && G.step; let acts;
+  if (P) { acts = Math.min(2, p.mv + p.la); }
+  else {
   if (p.skip) { p.skip = 0; return; }
   if (p.captive) { if (p.ar + p.pr >= 4) payRansom(p, Math.min(2, p.ar)); else if (!tryEscape(p)) return; }
-  let acts = 2 - (p.lost || 0); p.lost = 0; p.usedAb = 0; p.duelled = 0; p.placedThisTurn = 0; p.drewThisTurn = 0;
+  acts = 2 - (p.lost || 0); p.lost = 0; p.usedAb = 0; p.duelled = 0; p.placedThisTurn = 0; p.drewThisTurn = 0; }
+  const LA = () => !P || p.la > 0, MV = () => !P || p.mv > 0; // passzolós módban két külön keret
+  const spL = () => { acts--; if (P) p.la--; }, spM = n => { acts -= P ? 1 : n; if (P) p.mv--; };
+  if (!P) {
   if (tollReady(p) && COMM.includes(p.pos)) placeTollWar(p);
-  // Vasököl (ingyenes, körönként 1×)
+  // Vasököl (ingyenes, fordulónként 1×)
   if (p.ch === 'OS') { const q = G.players.find(q => q !== p && q.pos === p.pos); if (q) { log(`${nm(p)} Vasököl: ${nm(q)}`); if (q.ch === 'SH' && hasSpec(q, 'Kotel')) complete(q, 'Kotel'); else if (q.hand.length && p.hand.length < 5) { addHand(p, q.hand.splice(Math.floor(rnd() * q.hand.length), 1)[0]); log(`${nm(p)} elvesz 1 lapot ${nm(q)} kezéből`); } else wound(q, 'Vasököl'); p.st.ability++; } }
+  }
   let guard = 0;
-  while (acts > 0 && guard++ < 6) {
+  while (acts > 0 && guard++ < 6 && (!P || p.mv + p.la > 0)) {
     { const f = kalFree(p); if (f) kalTake(p, f); }
-    { const x = kalHere(p); if (x && (p.wounds < 2 || x.s.tip === 'catch')) { kalTry(p, kalAiW(p, x.s)); acts--; continue; } }
-    if (tryComplete(p)) { acts--; continue; }
-    if (tryMission(p)) { acts--; continue; }
-    if (sellEquip(p)) { acts--; continue; }
-    if (peaceMove(p)) { acts--; continue; }
-    if (aiRemovesWar(p) && G.war.some(w => w.node === p.pos)) { removeWar(p); acts--; continue; }
-    if (banditAt(p.pos) && p.ch !== 'S' && (p.wl >= 2 || (p.wl >= 1 && railHead().includes(p.pos))) && p.wounds < 2) { chaseBandit(p); acts--; continue; }
+    { const x = kalHere(p); if (LA() && x && (p.wounds < 2 || x.s.tip === 'catch')) { kalTry(p, kalAiW(p, x.s)); spL(); continue; } }
+    if (LA() && tryComplete(p)) { spL(); continue; }
+    if (LA() && tryMission(p)) { spL(); continue; }
+    if (LA() && sellEquip(p)) { spL(); continue; }
+    if (LA() && peaceMove(p)) { spL(); continue; }
+    if (LA() && aiRemovesWar(p) && G.war.some(w => w.node === p.pos)) { removeWar(p); spL(); continue; }
+    if (LA() && banditAt(p.pos) && p.ch !== 'S' && (p.wl >= 2 || (p.wl >= 1 && railHead().includes(p.pos))) && p.wounds < 2) { chaseBandit(p); spL(); continue; }
     { const q = duelTargets(p).filter(q => q.ar + q.pr >= 1 && p.wl >= q.wl && p.wounds < 2 && (!CH[p.ch].peace || G.state === 'haboru')).sort((x, y) => (y.ar + y.pr) - (x.ar + x.pr))[0];
-      if (q && !p.duelled) { p.duelled = 1; challenge(p, q); acts--; continue; } }
-    if (canAttack(p) && !CH[p.ch].peace && p.wounds < 2 && (CH[p.ch].ind ? SETTLER.includes(p.pos) : INDIAN.includes(p.pos)) && 3.5 + p.wl + (p.cannon ? 1 : 0) >= attackTarget(p.pos)) { attackComm(p); acts--; continue; }
-    if (ability(p)) { acts--; continue; }
-    if (p.hand.length <= 3 && canDraw(p) && !p.drewThisTurn) { p.drewThisTurn = 1; doDraw(p); acts--; continue; }
+      if (LA() && q && !p.duelled) { p.duelled = 1; challenge(p, q); spL(); continue; } }
+    if (LA() && canAttack(p) && !CH[p.ch].peace && p.wounds < 2 && (CH[p.ch].ind ? SETTLER.includes(p.pos) : INDIAN.includes(p.pos)) && 3.5 + p.wl + (p.cannon ? 1 : 0) >= attackTarget(p.pos)) { attackComm(p); spL(); continue; }
+    if (LA() && ability(p)) { spL(); continue; }
+    if (LA() && p.hand.length <= 3 && canDraw(p) && !p.drewThisTurn) { p.drewThisTurn = 1; doDraw(p); spL(); continue; }
     let t = null; const tl = targets(p);
     const stayGoal = p.goal && p.goal.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch'].includes(p.pos) && ['arany', 'prém', 'Hus', 'Henry', 'Liddy'].includes(p.goal.why); // a célba érve ott dolgozik, nem fordul vissza (ingázás javítása, 2026-12-25)
     if (p.goal && (p.goal.node !== p.pos || stayGoal) && p.goalAge < 4 && tl.some(x => x.node === p.goal.node && x.why === p.goal.why)) { t = p.goal; } else { t = chooseTarget(p); p.goal = t; p.goalAge = 0; }
     if (!G.simple) t = setDestAI(p, t); // kötelező úticél (egyszerűsített módban nincs)
-    if (t && t.node !== p.pos && canRide(p)) { const b = railLine().filter(n => n !== p.pos).sort((x, y) => DIST[x][t.node] - DIST[y][t.node])[0]; if (b && DIST[b][t.node] + 1 < DIST[p.pos][t.node] && (b !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)) { if (b === 'kiowa' && p.ch !== 'T' && !p.f.refuge && !p.tollFree) { p.pr--; const tg = inGame('T'); if (tg) tg.pr++; } arrive(p, b, true); log(seen(p) ? `${nm(p)} a Vasparipával → ${NAME[b]}` : `${nm(p)} rejtetten mozog`); acts--; continue; } }
-    if (t && t.node !== p.pos) { const used = moveToward(p, t.node, acts); if (used > 0) { acts -= used; continue; } if (used === -2 && canDraw(p)) { doDraw(p); acts--; continue; } }
-    if (t && t.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch', 'tisztas'].includes(p.pos)) { locFunc(p, p.pos, true); acts--; continue; } // helyben maradás: funkció újra
-    if (canDraw(p) && p.hand.length < 5) { doDraw(p); acts--; continue; }
+    if (MV() && t && t.node !== p.pos && canRide(p)) { const b = railLine().filter(n => n !== p.pos).sort((x, y) => DIST[x][t.node] - DIST[y][t.node])[0]; if (b && DIST[b][t.node] + 1 < DIST[p.pos][t.node] && (b !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)) { if (b === 'kiowa' && p.ch !== 'T' && !p.f.refuge && !p.tollFree) { p.pr--; const tg = inGame('T'); if (tg) tg.pr++; } arrive(p, b, true); log(seen(p) ? `${nm(p)} a Vasparipával → ${NAME[b]}` : `${nm(p)} rejtetten mozog`); spL(); continue; } }
+    if (MV() && t && t.node !== p.pos) { const h0 = p.horse; if (P) p.horse = true; const used = moveToward(p, t.node, P ? 1 : acts); p.horse = h0; if (used > 0) { spM(used); continue; } if (used === -2 && LA() && canDraw(p)) { doDraw(p); spL(); continue; } }
+    if (LA() && t && t.node === p.pos && ['nugget', 'kanyon', 'vadasz', 'pecos', 'ranch', 'tisztas'].includes(p.pos)) { locFunc(p, p.pos, true); spL(); continue; } // helyben maradás: funkció újra
+    if (LA() && canDraw(p) && p.hand.length < 5) { doDraw(p); spL(); continue; }
     // vándorlás a legközelebbi lakott helyre
-    const near = INHABITED.filter(n => n !== p.pos && (n !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)).sort((a, b) => DIST[p.pos][a] - DIST[p.pos][b])[0]; const u = moveToward(p, near, acts); if (u > 0) acts -= u; else acts--;
+    const near = INHABITED.filter(n => n !== p.pos && (n !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)).sort((a, b) => DIST[p.pos][a] - DIST[p.pos][b])[0]; if (P && !MV()) break; const h1 = p.horse; if (P) p.horse = true; const u = moveToward(p, near, P ? 1 : acts); p.horse = h1; if (u > 0) spM(u); else if (P) break; else acts--;
   }
   // Tábortűz (Dave, 2026-12-25): +1 akció, játékonként 1×, háború kitörésekor és békekötéskor mindenkié újra ég. A gép akkor használja, ha itt azonnal teljesíthet valamit.
-  if (p.fire && !p.captive && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; log(`${nm(p)} tábortüzet rak: +1 akció`, 'good'); if (!tryComplete(p)) tryMission(p); }
+  if (P) { if (p.fire && p.la <= 0 && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; p.la++; log(`${nm(p)} tábortüzet rak: +1 helyszíni akció`, 'good'); } }
+  else if (p.fire && !p.captive && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; log(`${nm(p)} tábortüzet rak: +1 akció`, 'good'); if (!tryComplete(p)) tryMission(p); }
   p.goalAge = (p.goalAge || 0) + 1;
   // elakadt kéz: ha tele van, és semmi nem teljesíthető belátható időn belül, a legrosszabbat eldobja
   if (p.hand.length >= 5) { const i = worstCardIdx(p); if (cardValue(p, p.hand[i]) < 1) G.discard.push(p.hand.splice(i, 1)[0]); }
@@ -803,7 +827,7 @@ function playGame(chars, seed, verbose) {
   SEED = seed;
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 }, mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [],
     taught: {}, deck: baseDeck(), discard: [], row: [], story: buildStory(chars.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose, cannonSold: false,
-    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [] };
+    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], step: typeof STEP_MODE !== 'undefined' && !!STEP_MODE };
   chars.forEach((c, i) => G.players.push(newPlayer(c, i)));
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel kerül a térképre (Dave, 2026-12-27)
   for (let i = 0; i < 6; i++) G.row.push(drawCard());
@@ -811,7 +835,8 @@ function playGame(chars, seed, verbose) {
     if (p.side !== 'X') { const pb = shuffle(SPECS[p.ch].filter(s => s.side === 'B' && !['TUsz', 'WTar'].includes(s.id))).slice(0, 3); keepTwo(p, pb); p.drewSide.B = true; } /* Dave, 2026-12-21: mindkét oldal küldetéseit a játék elején választod */ { const uid = { T: 'TUsz', W: 'WTar' }[p.ch]; if (uid) { const u = SPECS[p.ch].find(s => s.id === uid); p.specs.push({ id: u.id, side: u.side, g: u.g, def: u, done: false }); } } p.drewSide[p.side] = true; });
   while (G.round < MAX_ROUNDS()) {
     G.round++; G.players.forEach(p => { p.gifted = {}; });
-    G.players.forEach(p => { G.cur = p; takeTurn(p); });
+    if (G.step) { stepRoundStart(); const n = G.players.length, s0 = G.start || 0; let g = 0; while (G.players.some(p => !p.passed) && g++ < 60) for (let k = 0; k < n; k++) { const p = G.players[(s0 + k) % n]; if (!p.passed) { G.cur = p; aiStep(p); } } G.start = G.firstPass == null ? 0 : G.firstPass; }
+    else G.players.forEach(p => { G.cur = p; takeTurn(p); });
     // forduló vége
     if (warTrigger()) startWar(); // 2 piros háborús ok egyszerre, vagy feszültség ≤ −5 (Dave, 2026-12-28)
     if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
