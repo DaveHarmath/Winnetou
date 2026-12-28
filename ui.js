@@ -610,7 +610,7 @@ function render() {
   { const s = sum(), at = v => Math.max(0, Math.min(100, (v + 12) / 36 * 100));
     { const n = rr().n, left = RAIL_LEN - n, st = [5]; const L = RAIL_LEGS[rr().leg]; if (rr().leg !== 'start') st.push(5 + L.legs[0][1]); // sínszámláló (Dave, 2026-12-28)
       $('railbar').className = left <= 2 ? 'end' : ''; $('railbar').innerHTML = `<b><span>🚂 Vasparipa: <big>${n} / ${RAIL_LEN}</big> sín</span><span>${railDone() ? 'kész – vége a játéknak' : left === 1 ? 'még 1 sín: ez az utolsó forduló!' : `még ${left} sín a játék végéig`}${railStopped() ? ' · banditák állítják meg' : ''}</span></b><div class="rb" title="A Vasparipa minden forduló végén 1 sínnel épül; a 15. sínnél vége a játéknak. A keretes mezők állomások.">${Array.from({ length: RAIL_LEN }, (_, i) => `<i class="${i < n ? 'on' : ''}${st.includes(i + 1) || i + 1 === RAIL_LEN ? ' st' : ''}"></i>`).join('')}</div>`; }
-    $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${G.state === 'beke' ? 'béke van' : G.state === 'haboru' ? 'háború van' : peaceReady() ? 'béke köthető' : s >= peaceSum() ? `béke: még ${peacePos() - positives()} pozitív közösség kell` : s <= warSum() ? 'háborús ok esetén háború!' : `béke +${peaceSum()}-nél, háború ${warSum()}-nél vagy ${warRed()} piros oknál`}</span></b><div class="bar" style="background:linear-gradient(90deg,var(--bad) 0 ${at(warSum())}%,var(--line) ${at(warSum())}% ${at(peaceSum())}%,var(--good) ${at(peaceSum())}% 100%)"><span class="mk" style="left:${at(warSum())}%">⚔ ${warSum()} háború</span><span class="mk" style="left:${at(peaceSum())}%">☮ +${peaceSum()} béke</span><i style="left:${at(s)}%"></i></div>`; }
+    $('tension').innerHTML = `<b><span>Feszültség (a bizalmak összege)</span><span>${s > 0 ? '+' : ''}${s} · ${G.state === 'beke' ? 'béke van' : G.state === 'haboru' ? 'háború van' : peaceReady() ? 'béke köthető' : s >= peaceSum() ? `béke: még ${peacePos() - positives()} pozitív közösség kell` : s <= warSum() ? 'háborús ok esetén háború!' : `béke: +${peaceSum()} és ${peacePos()} pozitív közösség kell (most ${positives()} pozitív) · háború: ${warSum()} vagy ${warRed()} piros ok`}</span></b><div class="bar" style="background:linear-gradient(90deg,var(--bad) 0 ${at(warSum())}%,var(--line) ${at(warSum())}% ${at(peaceSum())}%,var(--good) ${at(peaceSum())}% 100%)"><span class="mk" style="left:${at(warSum())}%">⚔ ${warSum()} háború</span><span class="mk" style="left:${at(peaceSum())}%">☮ +${peaceSum()} béke</span><i style="left:${at(s)}%"></i></div>`; }
   $('trust').innerHTML = COMM.map(c => `<div class="tr"><b><span>${CNAME[c]}${G.taught[c] ? ' ✦' : ''}</span><span>${G.trust[c] > 0 ? '+' : ''}${G.trust[c]}</span></b><div class="bar"><i style="left:${(G.trust[c] + 5) * 10}%"></i></div></div>`).join('');
   drawMap(me, myTurn);
   // esemény
@@ -630,6 +630,7 @@ function render() {
     specOk(p).forEach(s => { h += `<button class="main" data-a="spec" data-v="${s.id}">Speciális: ${esc(s.def.nev)} (+${s.g})</button>`; });
     abilities(p).forEach((x, i) => { h += `<button data-a="ab" data-v="${i}">${esc(x.l)} (1 akció)</button>`; });
     if (canPeace(p)) h += `<button class="main" data-a="peace">Békepipa elszívása – BÉKE (1 akció)</button>`;
+    else if (pipeHolder(p) && G.state !== 'beke' && p.ch !== 'S') h += `<p class="note">☮ Békepipa: még nem szívható el – kell: feszültség +${peaceSum()} és ${peacePos()} pozitív közösség (most ${sum() > 0 ? '+' : ''}${sum()} és ${positives()} pozitív).</p>`;
     if (canUnwar(p)) h += `<button data-a="unwar">Háborús ok levétele (1 akció)</button>`;
     if (p.ch === 'OS' && !H.used.vasokol && G.players.some(q => q !== p && q.pos === p.pos)) h += `<button data-a="vasokol">Vasököl (ingyenes, körönként 1×: 1 lapot elveszel vagy sebzel)</button>`;
     { const f = kalFree(p); if (f) h += `<button class="main" data-a="kaltake">Kaland felvétele (ingyenes: ${esc(KAL[f.id].nev)})</button>`; }
@@ -758,7 +759,7 @@ function kvCard(o) {
 }
 function specCard(s, p, extra, cls) { const d = s.def || s;
   return kvCard({ cls: 's' + (s.side === 'B' ? ' b' : '') + (cls ? ' ' + cls : ''), fej: 'Speciális', al: CH[p.ch].nev, emb: `<b>${s.g}</b><small>GYP</small>`, nev: d.nev,
-    old: s.side === 'X' ? '' : s.side, sorok: [['Helyszín', d.loc ? d.loc.map(l => NAME[l]).join(' / ') : 'bárhol']], hat: SPEC_TXT[s.id] || '', also: extra || '' });
+    old: s.side === 'X' ? '' : s.side, sorok: [['Helyszín', d.loc ? d.loc.map(l => NAME[l]).join(' / ') : 'bárhol']], hat: (SPEC_TXT[s.id] || '').replace('≥ +12 és 4 pozitív', `≥ +${peaceSum()} és ${peacePos()} pozitív`) + (s.id === 'W-A4' && G.state !== 'beke' ? ` (most: ${sum() > 0 ? '+' : ''}${sum()}, ${positives()} pozitív)` : ''), also: extra || '' });
 }
 const FIGPOS = {};
 function drawMap(me, myTurn) {
