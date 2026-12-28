@@ -246,7 +246,8 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
 <body>
 <header>
   <h1>Winnetou – tesztjáték</h1>
-  <button type="button" id="rbopen" style="cursor:pointer;font:inherit;margin-left:auto;margin-right:10px;padding:6px 12px;border-radius:8px;background:#fbf5e9;color:#7a3416;font-weight:700;text-decoration:none;border:1px solid #fff;white-space:nowrap">📖 Szabálykönyv</button>
+  <span id="clock" title="Játékidő (csak amíg a játék nyitva van; a mentéssel együtt folytatódik)" hidden style="margin-left:auto;margin-right:12px;padding:5px 12px;border-radius:8px;background:#2a1d12;color:#f5c66b;font:700 18px/1.2 ui-monospace,Menlo,monospace;border:1px solid #c9a46a;white-space:nowrap">⏱ 0:00:00</span>
+  <button type="button" id="rbopen" style="cursor:pointer;font:inherit;margin-left:0;margin-right:10px;padding:6px 12px;border-radius:8px;background:#fbf5e9;color:#7a3416;font-weight:700;text-decoration:none;border:1px solid #fff;white-space:nowrap">📖 Szabálykönyv</button>
   <div class="chips" id="chips"></div>
 </header>
 
@@ -282,7 +283,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 i</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 j</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

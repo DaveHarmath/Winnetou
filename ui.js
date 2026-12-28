@@ -300,11 +300,15 @@ async function railVoteUI() { const V = G.voteNeeded, T = RAIL_VOTE_TXT[V.leg], 
   note('A szavazás eredménye', `${vs}. → A Vasparipa ${v.pick === 'szerz' ? 'a szerződés szerint halad tovább' : 'az apacs föld felé fordul'}.`); }
 function applyFinal() { G.over = true;
   G.players.forEach(p => { if (p.legend) gyp(p, 2 * p.legend, 'legendás fegyver'); }); endBonus();
-  const r = [...G.players].sort((a, b) => b.gyp - a.gyp); log(`Vége! Győztes: ${nm(r[0])} (${r[0].gyp} GYP)`, 'big'); }
+  const r = [...G.players].sort((a, b) => b.gyp - a.gyp); log(`Vége! Győztes: ${nm(r[0])} (${r[0].gyp} GYP), játékidő ${fmtTime(G.playMs || 0)}`, 'big'); }
+// Stopper (Dave, 2026-12-28): mióta tart a játék; a mentett állással együtt folytatódik
+const fmtTime = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+setInterval(() => { const c = $('clock'); if (!c) return; const on = typeof G !== 'undefined' && G && G.players && !$('game').hidden; c.hidden = !on; if (!on) return;
+  if (!G.over && !document.hidden) G.playMs = (G.playMs || 0) + 1000; c.textContent = `⏱ ${fmtTime(G.playMs || 0)}`; }, 1000);
 function showFinal() { if (MP) { if (MP.finalShown) return; MP.finalShown = true; }
   over = true; const r = [...G.players].sort((a, b) => b.gyp - a.gyp); render(); saveNow();
   const rows = r.map((p, i) => `<tr><td>${i + 1}.</td><td>${esc(nm(p))}</td><td><b>${p.gyp}</b></td><td>${Object.keys(p.st.src).map(s => `${s} ${p.st.src[s]}`).join(', ')}</td></tr>`).join('');
-  ask('A játék véget ért', `<p>${G.round} forduló. ${G.everPeace ? 'Volt béke. ' : ''}${G.everWar ? 'Volt háború.' : ''}</p><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Karakter</th><th>GYP</th><th>Honnan</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+  ask('A játék véget ért', `<p>${G.round} forduló, játékidő ${fmtTime(G.playMs || 0)}. ${G.everPeace ? 'Volt béke. ' : ''}${G.everWar ? 'Volt háború.' : ''}</p><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Karakter</th><th>GYP</th><th>Honnan</th></tr></thead><tbody>${rows}</tbody></table></div>`,
     [{ l: 'Napló másolása', v: 'copy' }, { l: 'Bezárás', v: 'x' }]).then(v => { if (v === 'copy') copyLog(); });
 }
 
