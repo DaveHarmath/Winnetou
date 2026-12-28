@@ -86,6 +86,11 @@ function layoutTable() { const g = $('game'); if (!g || g.hidden) { document.bod
   const hd = document.querySelector('header'); document.documentElement.style.setProperty('--hdr', (hd ? hd.getBoundingClientRect().height : 0) + 'px');
   const hh = window.innerWidth < 700 ? 150 : 190; g.style.setProperty('--handh', hh + 'px');
   if (!CAM.init && $('tablevp').clientWidth) { CAM.init = true; camFit('map'); } }
+// Érintőképernyő (Dave, 2026-12-28): a kártyára bökés csak megmutatja (kiemeli); kijátszani a kiemelt lapon lévő gombbal lehet.
+let lastTouch = false; document.addEventListener('pointerdown', e => { lastTouch = e.pointerType === 'touch' || e.pointerType === 'pen'; }, true);
+document.addEventListener('click', e => { if (!lastTouch) return; const b = e.target.closest('button'); const c = e.target.closest('#hand > *, #row > *'); if (!b || !c || c.classList.contains('up')) return;
+  e.stopPropagation(); e.preventDefault(); const box = c.parentElement; [...box.children].forEach(x => x.classList.remove('up')); c.classList.add('up'); }, true);
+document.addEventListener('click', e => { const rc = e.target.closest('#row > *'); if (rc && !e.target.closest('button')) { const was = rc.classList.contains('up'); [...$('row').children].forEach(x => x.classList.remove('up')); if (!was) rc.classList.add('up'); } else if (!e.target.closest('#row')) [...$('row').children].forEach(x => x.classList.remove('up')); });
 document.addEventListener('click', e => { const hc = e.target.closest('#hand > *'); if (hc && !e.target.closest('button')) { const was = hc.classList.contains('up'); [...$('hand').children].forEach(x => x.classList.remove('up')); if (!was) hc.classList.add('up'); } else if (!e.target.closest('#hand')) [...$('hand').children].forEach(x => x.classList.remove('up')); });
 document.addEventListener('click', e => { const d = e.target.closest('[data-dock]'); if (d) { $(d.dataset.dock).classList.toggle('closed'); layoutTable(); fitCards($(d.dataset.dock)); } });
 $('drawopen').addEventListener('click', () => { $('drawer').hidden = false; }); $('drawclose').addEventListener('click', () => { $('drawer').hidden = true; });

@@ -206,6 +206,7 @@ body.ontable{overflow:hidden}body.ontable header .chips{display:none}
 .pile button{width:140px}
 #row{grid-template-columns:repeat(6,minmax(150px,1fr))}
 .hand{display:flex;gap:12px;overflow-x:auto;padding:14px 4px 8px;align-items:flex-start}
+#row>*{transition:transform .15s}#row>*.up{transform:scale(1.55);z-index:60;position:relative;box-shadow:0 0 0 3px #ffd54a,0 18px 40px #000c}
 .hand>*{flex:0 0 210px;transition:transform .15s}.hand>*:hover{transform:translateY(-10px)}
 @media(max-width:1100px){#row{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.market{grid-template-columns:minmax(0,1fr)}#piles{flex-direction:row;flex-wrap:wrap;justify-content:center}#row{grid-template-columns:repeat(2,minmax(0,1fr))}#seats{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}.seat{flex:0 0 230px}.hand>*{flex-basis:180px}}
@@ -281,7 +282,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 g</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 h</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

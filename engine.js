@@ -560,7 +560,7 @@ function locFunc(p, node, work) { if (p.ch === 'N' && G.herbMap[node] > 0 && p.h
     if (work && G.legend && G.legend.node === node) { // minden legendás állat: kocka + fegyver ≥ 6, 1-es sebez (Öreg Efraim szabálya, a többi az eseménylapok átnézéséig ideiglenes)
       const efr = G.legend.n === 'Öreg Efraim';
       if (p.human) { p.pendingBear = node; if (efr) return; }
-      else if (p.wl >= 2 && p.wounds < 2 && !(G.legend.n === 'Fehér bölény' && (CH[p.ch].peace || CH[p.ch].ind) && !hasSpec(p, 'Trofea'))) { bear(p); return; }
+      else if (p.wl >= 2 && p.wounds < 2 && !(G.legend.n === 'Fehér bölény' && !['S', 'T'].includes(p.ch) && !hasSpec(p, 'Trofea'))) { bear(p); return; }
       else if (efr) return; }
   if (node === 'apacs' && p.wounds > 0) { p.wounds--; return; }
   if (['vadasz', 'pecos'].includes(node)) { if (!work) return;
@@ -624,7 +624,7 @@ function targets(p) {
   if (p.pr < n.pr) { if (p.wl >= 2) { add('vadasz', 1.8, 'prém'); add('pecos', 1.8, 'prém'); } else if (p.ar >= 3) add('bolt', 1.6, 'prém'); else if (p.ar >= 2) add('fort', 1.6, 'fegyver'); else add('kanyon', 1.2, 'arany'); }
   if (p.el < n.el) { add('ranch', 1.8, 'élelem'); add('vadasz', 1.6, 'élelem'); }
   if (p.wl < 2 && p.ar >= 2) add('fort', 1.5, 'fegyver');
-  const skipBison = G.legend && G.legend.n === 'Fehér bölény' && (CH[p.ch].peace || CH[p.ch].ind) && !hasSpec(p, 'Trofea'); // békepárti/indián a gépnél nem lövi le a szent bölényt (indiánok −1)
+  const skipBison = G.legend && G.legend.n === 'Fehér bölény' && !['S', 'T'].includes(p.ch) && !hasSpec(p, 'Trofea'); // békepárti/indián a gépnél nem lövi le a szent bölényt (indiánok −1)
   if (G.legend && p.wl >= 2 && p.wounds < 2 && !skipBison) add(G.legend.node, 4.5, 'legenda');
   // karakterképességek célpontjai
   if (p.ch === 'W' || (p.ch === 'K' && p.side === 'A')) COMM.forEach(c => { if (p.ch === 'K' ? !G.taught[c] : G.trust[c] < 3) add(c, p.ch === 'K' ? 2.2 : 1.4, 'közösség'); });
