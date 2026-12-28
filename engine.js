@@ -281,16 +281,23 @@ function tollWar(p) { p.tolls = Math.min(3, p.tolls); if (!p.human && tollReady(
 function placeTollWar(p) { p.tolls = 0; log(`${nm(p)} 3 haditollal háborús okot rak le`, 'bad'); addWarCause(p.pos, p); }
 // Béke és háború küszöbe (Dave, 2026-12-28: nehezen jöjjön el, de ha eljött, maradjon a játék végéig)
 const PEACE_SUM = 12, PEACE_POS = 4, WAR_SUM = -5, WAR_RED = 2;
-const peaceReady = () => sum() >= PEACE_SUM && positives() >= PEACE_POS;
+// passzolós módban több az akció, ezért nehezebb a béke, és többet ér a végső állapot (Dave, 2026-12-28)
+const STEP_PEACE_SUM = 20, STEP_PEACE_POS = 5;
+const END_BONUS_STEP = { W: { beke: 10 }, N: { beke: 7 }, K: { beke: 6 }, M: { beke: 9, haboru: 9 }, OS: { beke: 3, tuz: 3 }, SH: { tuz: 5, haboru: 5 }, S: { tuz: 9, haboru: 13 }, T: { haboru: 6 } };
+const peaceSum = () => G.step ? STEP_PEACE_SUM : PEACE_SUM, peacePos = () => G.step ? STEP_PEACE_POS : PEACE_POS;
+const EB = () => (G && G.step) ? END_BONUS_STEP : END_BONUS;
+const peaceReady = () => sum() >= peaceSum() && positives() >= peacePos();
 const redCount = () => G.war.filter(w => w.age >= 1).length;
-const warTrigger = () => G.state !== 'haboru' && G.war.length > 0 && (sum() <= WAR_SUM || (G.state !== 'beke' && redCount() >= WAR_RED));
+const STEP_WAR_SUM = -5, STEP_WAR_RED = 1;
+const warSum = () => G.step ? STEP_WAR_SUM : WAR_SUM, warRed = () => G.step ? STEP_WAR_RED : WAR_RED;
+const warTrigger = () => G.state !== 'haboru' && G.war.length > 0 && (sum() <= warSum() || (G.state !== 'beke' && redCount() >= warRed()));
 function makePeace(p) { if (G.state === 'beke') return; G.state = 'beke'; G.peaceRound = G.peaceRound || G.round; G.everPeace = true; log(`BÉKE – ${nm(p)} békét köt`, 'big'); if (G.war.length) log(`A békekötéssel mind a ${G.war.length} háborús ok lekerül a tábláról`); G.players.forEach(q => q.fire = true); log('A békekötéskor mindenki tábortüze újra fellobban', 'good');
   if (p.ch === 'W' || p.ch === 'K') { gyp(p, 1, 'béketeremtés'); log(`${nm(p)}: +1 GYP, mert ő kötötte meg a békét`, 'good'); } // béketeremtő bónusz (Dave, 2026-12-27)
   G.notice = { t: 'BÉKE!', s: `Mindenki Tábortüze újra ég (+1 akció). ${nm(p)} békét kötött${G.war.length ? `, és mind a ${G.war.length} háborús ok lekerül a tábláról` : ''}. A karakterek oldalt váltanak, és a békepakli bekerül.` }; G.war = []; switchSides(); // Dave, 2026-12-21: békekötéskor minden háborús ok lekerül
   if (!G.peaceDeckIn) { G.peaceDeckIn = true; G.deck.push(...peaceDeck()); shuffle(G.deck); } }
 function startWar() { if (G.state === 'haboru') return;
   { const old = G.war.slice().sort((a, b) => b.age - a.age)[0], owners = G.war.map(w => G.players.find(q => q.id === w.owner)).filter(Boolean); // felugró ablak: miért tört ki (Dave, 2026-12-25)
-    const reds = G.war.filter(w => w.age >= 1).map(w => NAME[w.node]); const why = sum() <= WAR_SUM ? `A feszültség (a bizalmak összege) ${sum()}, vagyis ${WAR_SUM} vagy annál rosszabb.` : reds.length >= WAR_RED ? `Egyszerre ${reds.length} piros háborús ok volt a táblán (${reds.join(', ')}), és senki nem vette le őket.` : '';
+    const reds = G.war.filter(w => w.age >= 1).map(w => NAME[w.node]); const why = sum() <= warSum() ? `A feszültség (a bizalmak összege) ${sum()}, vagyis ${warSum()} vagy annál rosszabb.` : reds.length >= warRed() ? `Egyszerre ${reds.length} piros háborús ok volt a táblán (${reds.join(', ')}), és senki nem vette le őket.` : '';
     G.players.forEach(q => q.fire = true); log('A háború kitörésekor mindenki tábortüze újra fellobban', 'good');
     G.notice = { t: 'HÁBORÚ tört ki!', s: `${why} Mindenki Tábortüze újra ég (+1 akció). A háborús okok lekerülnek${owners.length ? `; aki lerakta őket, +2 GYP-t kap: ${[...new Set(owners.map(nm))].join(', ')}` : ''}. A karakterek oldalt váltanak, és a háborús pakli bekerül.` }; }
   G.state = 'haboru'; G.warRound = G.warRound || G.round; G.everWar = true;
@@ -358,7 +365,7 @@ function railBack() { const R = rr(); if (R.s > 0) { R.s--; R.n--; G.rail = R.n;
 const railHead = () => { const L = railLine(), x = railNext(); return [L[L.length - 1]].concat(x ? [x.to] : []); };
 const railStopped = () => G.bandits.some(b => railHead().includes(b.node));
 function railRoundEnd() { if (railDone()) return; if (railStopped()) { log('Banditák a vonalon: ebben a fordulóban nem épül sín', 'bad'); return; } railStep(); }
-function aiRailVote(p) { const b = END_BONUS[p.ch] || {}; return (b.haboru || 0) > (b.beke || 0) ? 'apacs' : 'szerz'; }
+function aiRailVote(p) { const b = EB()[p.ch] || {}; return (b.haboru || 0) > (b.beke || 0) ? 'apacs' : 'szerz'; }
 function railVote(humanVotes) { const V = G.voteNeeded; if (!V) return null; const vs = G.players.map(p => (humanVotes && humanVotes[p.id]) || aiRailVote(p));
   const a = vs.filter(v => v === 'apacs').length, s = vs.length - a; let pick = a > s ? 'apacs' : s > a ? 'szerz' : null, tie = '';
   if (!pick) { const low = G.players.slice().sort((x, y) => x.gyp - y.gyp)[0]; pick = vs[low.id]; tie = ` (döntetlen: ${nm(low)} dönt, a legkevesebb GYP-vel)`; }
@@ -673,7 +680,7 @@ function peaceMove(p) { // pipa-elszívás
 // ---------- Passzolós fordulók (Dave, 2026-12-28, kipróbálható mód) ----------
 // Fordulónként: 2 mozgás (+1 lóval; 1 mozgással 1–2 mezőt mész) és 4 helyszíni akció. Lépésenként 1–2 akció, körbe; bármikor passzolhatsz.
 // Ha mindenki passzolt: vége a fordulónak. Aki először passzolt, az kezdi a következőt.
-const STEP_MV = 2, STEP_LA = 4;
+const STEP_MV = 2, STEP_LA = 3;
 function stepRoundStart() { G.players.forEach(p => { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
 function stepPass(p) { if (p.passed) return; p.passed = true; if (G.firstPass == null) G.firstPass = p.id; log(`${nm(p)} passzol (pihen a forduló végéig)`); }
 function turnStart(p) {
@@ -771,7 +778,7 @@ const TOKNAME = { rabLap: 'Rablás (lap)', rabNy: 'Rablás (nyersanyag)', csapda
 const END_BONUS = { W: { beke: 3 }, N: { beke: 5 }, K: { beke: 4 }, M: { beke: 3, haboru: 3 }, OS: { beke: 3, tuz: 2 }, SH: { tuz: 3, haboru: 3 }, S: { tuz: 3, haboru: 6 }, T: { haboru: 5 } }; // Dave, 2026-12-28: a végső állapot érjen sokat
 const STATE_NEV = { beke: 'béke', haboru: 'háború', tuz: 'tűzszünet' };
 function endBonus() { G.players.forEach(p => { if (p.ch === 'S' && hasSpec(p, 'SzerzA')) { const n = railEndPts(); if (n) { const s = p.specs.find(s => s.id === 'SzerzA'); s.done = true; gyp(p, n, 'speciális'); p.st.specDone.push('SzerzA'); log(`${nm(p)} – Szerződés ellenére: a Vasparipa ${railLine().includes('apacs') ? 'az Apacs puebloig' : ZONE[railLine()[railLine().length - 1]] === 'I' ? 'indián földig' : 'a határvidékig'} jutott, +${n} GYP`, 'good'); } } });
-  G.players.forEach(p => { const b = (END_BONUS[p.ch] || {})[G.state]; if (b) { gyp(p, b, 'végső állapot'); log(`${nm(p)}: +${b} GYP, mert ${STATE_NEV[G.state]} van a játék végén`, 'good'); } }); }
+  G.players.forEach(p => { const b = (EB()[p.ch] || {})[G.state]; if (b) { gyp(p, b, 'végső állapot'); log(`${nm(p)}: +${b} GYP, mert ${STATE_NEV[G.state]} van a játék végén`, 'good'); } }); }
 // Eseménypakli összeállítása kategóriánként, játékosszám szerint (Dave, 2026-12-27: A megoldás) – az arányok nem változnak
 const STORY_CAT = ['L', 'L', 'L', 'L', 'L', 'H', 'H', 'H', 'H', 'H', 'H', 'B', 'B', 'B', 'B', 'F', 'O', 'K', 'K', 'K', 'K', 'K', 'E', 'E', 'H', 'H', 'A', 'A'];
 const STORY_MIX = { small: { L: 5, H: 6, B: 4, F: 1, O: 1, K: 5, E: 2, A: 2 }, big: { L: 4, H: 5, B: 3, F: 1, O: 1, K: 4, E: 2, A: 2 } }; // A = kaland (a kalandok kikapcsolásával 0) // 2–3 fő: 24 lap; 4–6 fő: 20 lap
