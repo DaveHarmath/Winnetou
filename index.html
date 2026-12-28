@@ -43,6 +43,7 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 .tr{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:6px 10px}
 .tr b{display:flex;justify-content:space-between}
 .bar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--bad) 0 50%,var(--good) 50% 100%);opacity:.9;margin-top:4px}
+#railbar{margin:0 0 8px;padding:8px 12px;background:#2a1d12e6;border:2px solid #c9a46a;border-radius:8px;color:#f2ead8}#railbar b{display:flex;justify-content:space-between;align-items:baseline;font-size:24px;margin-bottom:6px}#railbar big{font-size:40px;color:#f5c66b}#railbar .rb{display:flex;gap:3px}#railbar .rb i{flex:1;height:34px;border-radius:3px;background:#3a2a1a;border:1px solid #c9a46a55}#railbar .rb i.on{background:repeating-linear-gradient(90deg,#c9a46a 0 3px,#6b4a2a 3px 6px);border-color:#c9a46a}#railbar .rb i.st{outline:2px solid #f2ead8;outline-offset:-2px}#railbar.end b span:last-child{color:var(--bad);font-weight:700}
 #tension{margin-bottom:8px}#tension .bar{height:16px;background:linear-gradient(90deg,var(--bad) 0 33%,var(--line) 33% 83%,var(--good) 83% 100%)}
 .bar .mk{position:absolute;top:-22px;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--mute)}
 #tension{padding-top:8px}#tension .bar{margin-top:22px}
@@ -280,7 +281,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 c</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-28 d</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
@@ -300,7 +301,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     <div class="w-left seatzone" id="seatL"></div>
     <div class="w-right seatzone" id="seatR"></div>
     <div class="w-track"><div id="tchips"></div><div id="tension" class="tr"></div><div id="trust"></div></div>
-    <div class="w-map"><div id="mapwrap"><svg id="map" viewBox="0 0 1000 640" role="img" aria-label="A préri térképe"></svg><div id="legend"></div></div></div>
+    <div class="w-map"><div id="railbar"></div><div id="mapwrap"><svg id="map" viewBox="0 0 1000 640" role="img" aria-label="A préri térképe"></svg><div id="legend"></div></div></div>
     <div class="w-market"><div id="piles"></div><div class="rowwrap"><div class="tlabel">Nyílt sor</div><div class="cards" id="row"></div></div><div class="evslot"><div class="tlabel">Utolsó esemény</div><div class="card" id="event"></div></div></div>
     <div class="w-me"><div class="tlabel">A te helyed</div><div id="mybar"></div><div class="card" id="mine"></div></div>
   </div></div>

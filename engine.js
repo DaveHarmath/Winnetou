@@ -146,7 +146,7 @@ function baseDeck() {
   add(E('Kincstérkép – keleti fél', {}, p => p.mapHalf++, 'map'));
   add(E('Csákány', { ar: 1 }, p => p.ml = Math.max(p.ml || 1, 2), 'm2'));
   add(E('Ásó és szita', { ar: 1 }, p => p.ml = Math.max(p.ml || 1, 2), 'm2')); // bányászszint (Dave, 2026-12-21)
-  add(E('Dinamit', { ar: 2 }, p => { p.ml = 3; p.dyn = true; }, 'm3'));
+  add(E('Dinamit', { ar: 2 }, p => { p.ml = 3; p.dyn = true; layRail(p); }, 'm3')); // felvételkor +1 sín (Dave, 2026-12-28)
   add(E('Tomahawk', { pr: 1 }, p => p.wl = Math.max(p.wl, 2), 'w2')); // az indián „revolver” (Dave, 2026-12-25)
   d.forEach(withReward); return shuffle(d);
 }
@@ -336,14 +336,12 @@ function railOptions() { const L = railLine(), k = L.length - 1; if (k >= 6) ret
 // a szerződés szerint (Apacsok +1, Helldorf +1) vagy az apacs föld felé (Apacsok −2; indián földön minden állomás Apacsok −1; az Apacs puebló: háborús ok).
 const RAIL_LEN = 15;
 const RAIL_LEGS = { // útvonal: Echo-Cannon → Helldorf (szavazás) → Vadászmező vagy Komancs tábor (szavazás) → vég
-  start: { legs: [['helldorf', 5]], vote: { szerz: 'd', apacs: 'e' }, nap: 61 },
-  d: { legs: [['vadasz', 4]], vote: { szerz: 'dk', apacs: 'dt' }, nap: 63 },
-  e: { legs: [['komancs', 4]], vote: { szerz: 'ev', apacs: 'ea' }, nap: 64 },
-  dk: { legs: [['kanyon', 6]], nap: 65 }, dt: { legs: [['tisztas', 6]], nap: 67 },
-  ev: { legs: [['vadasz', 6]], nap: 68 }, ea: { legs: [['apacs', 6]], nap: 66 } };
-const RAIL_VOTE_TXT = { start: { szerz: 'dél felé, a Vadászmező irányába (a szerződés szerint)', apacs: 'nyugatra, a Komancs tábor felé – az apacs föld határára' },
-  d: { szerz: 'a Kanyon felé (a szerződés szerint)', apacs: 'a Tanácskozás tisztására, az indián földre' },
-  e: { szerz: 'vissza délre, a Vadászmezőre (a szerződés szerint)', apacs: 'egyenesen az Apacs pueblóig' } };
+  // egyetlen szavazás Helldorfban (Dave, 2026-12-28); [állomás, sín, naplószám]
+  start: { legs: [['helldorf', 5, 61]], vote: { szerz: 'd', apacs: 'e' } },
+  d: { legs: [['vadasz', 4, 63], ['kanyon', 6, 65]] },
+  e: { legs: [['komancs', 4, 64], ['apacs', 6, 66]] } };
+const RAIL_VOTE_TXT = { start: { szerz: 'dél felé: Vadászterület, végállomás a Kanyon (a szerződés szerint)', apacs: 'nyugatra: Komancs tábor, végállomás az Apacs puebló' }
+};
 function note(t, s) { G.notice = G.notice ? { t: G.notice.t, s: `${G.notice.s}<br><br><b>${t}</b><br>${s}` } : { t, s }; }
 function rr() { if (!G.rr) G.rr = { leg: 'start', i: 0, s: 0, n: 0, votes: [] }; return G.rr; }
 const railDone = () => rr().n >= RAIL_LEN;
@@ -353,7 +351,7 @@ function railStep(why) { const R = rr(); if (railDone() || G.voteNeeded) return 
   if (R.s >= seg[1]) { const to = seg[0]; railLine().push(to); R.s = 0; R.i++; log(`A Vasparipa eléri: ${NAME[to]}`, 'ev');
     if (ZONE[to] === 'I') { trust('apacs', -1); log('A sín indián földre ér: Apacsok −1', 'bad'); }
     if (to === 'apacs') { addWarCause('apacs'); log('A Vasparipa az Apacs puebló alá ér: háborús ok', 'bad'); }
-    if (R.i >= L.legs.length) note(`A Vasparipa eléri: ${NAME[to]}`, `Olvassátok fel a napló ${L.nap}. bejegyzését.${L.vote ? ' Utána szavaztok, merre épüljön tovább.' : ''}`);
+    note(`A Vasparipa eléri: ${NAME[to]}`, `Olvassátok fel a napló ${seg[2]}. bejegyzését.${R.i >= L.legs.length && L.vote ? ' Utána szavaztok, merre épüljön tovább.' : ''}`);
     if (R.i >= L.legs.length && L.vote) G.voteNeeded = { at: to, leg: R.leg }; }
   if (railDone()) { log('A Vasparipa elkészült – ez az utolsó forduló vége.', 'big'); note('A Vasparipa elkészült!', 'A sín végigért: a játék ennek a fordulónak a végén véget ér.'); } return true; }
 function railBack() { const R = rr(); if (R.s > 0) { R.s--; R.n--; G.rail = R.n; log(`A Vasparipa egy sínje elbontva (${R.n}/${RAIL_LEN})`, 'good'); } }

@@ -38,7 +38,7 @@ const CARD_TXT = {
   'Haditánc': 'Háborús lap, csak indián karakter', 'Lőporraktár': 'Háborús lap',
   // eszközök
   'Revolver': '2. szintű fegyver', 'Tomahawk': '2. szintű fegyver – az indiánok fegyvere, prémért', 'Ismétlőpuska': '2. szintű fegyver',
-  'Ezüstpuska': 'Legendás fegyver (3. szint), a végén +2 GYP. Prémbe kerül, Winnetounak 1. Bármelyik közösségnél felvehető', 'Csákány': 'Bányászszint 2', 'Dinamit': 'Bányászszint 3. Sínépítés 1 arannyal olcsóbb',
+  'Ezüstpuska': 'Legendás fegyver (3. szint), a végén +2 GYP. Prémbe kerül, Winnetounak 1. Bármelyik közösségnél felvehető', 'Csákány': 'Bányászszint 2', 'Dinamit': 'Bányászszint 3. Felvételkor robbantasz a vasútnak: +1 sín',
   'Henry-karabély': 'Legendás fegyver (3. szint), a végén +2 GYP. Old Shatterhandnek 1 arany',
   'Medveölő': 'Legendás fegyver (3. szint), a végén +2 GYP. Old Shatterhandnek 1 arany',
   'Iltschi': 'Ló: utazáskor +1 mező', 'Musztáng': 'Ló: utazáskor +1 mező', 'Mary (öszvér)': 'Ló: utazáskor +1 mező. Samnek 1 arany',
