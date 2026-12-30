@@ -43,7 +43,7 @@ async function startGame(lob) {
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
     mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
     story: buildStory(order.length, $('kal').checked), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
-    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: true, step: $('stepmode').checked || $('planmode').checked, plan: $('planmode').checked, lastEvent: null };
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: true, step: true, plan: true, lastEvent: null };
   const humans = [me, ...ais.filter((c, i) => hum[i])];
   order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
