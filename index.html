@@ -47,7 +47,7 @@ header .chips{display:flex;flex-wrap:wrap;gap:8px}
 #tension{margin-bottom:8px}#tension .bar{height:16px;background:linear-gradient(90deg,var(--bad) 0 33%,var(--line) 33% 83%,var(--good) 83% 100%)}
 .bar .mk{position:absolute;top:-22px;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--mute)}
 #tension{padding-top:8px}#tension .bar{margin-top:22px}
-#legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 4px;font-size:14px;font-weight:600}#legend span{display:inline-flex;align-items:center;gap:6px}#legend i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c)}
+#legend .fkey{flex-basis:100%;font-size:15px;line-height:1.6;opacity:1}.w-map #legend,.w-map #legend .note{color:#2a1d10}#legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 4px;font-size:14px;font-weight:600}#legend span{display:inline-flex;align-items:center;gap:6px}#legend i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c)}
 .kc .why{color:var(--bad);font-size:13px;font-weight:600}
 .bar i{position:absolute;top:-4px;width:6px;height:20px;border-radius:3px;background:var(--ink);transform:translateX(-50%)}
 .board{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px}
@@ -283,7 +283,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-30 m</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-30 n</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

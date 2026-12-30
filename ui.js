@@ -768,6 +768,14 @@ function specCard(s, p, extra, cls) { const d = s.def || s;
     old: s.side === 'X' ? '' : s.side, sorok: [['Helyszín', d.loc ? d.loc.map(l => NAME[l]).join(' / ') : 'bárhol']], hat: (SPEC_TXT[s.id] || '').replace('≥ +12 és 4 pozitív', `≥ +${peaceSum()} és ${peacePos()} pozitív`) + (s.id === 'W-A4' && G.state !== 'beke' ? ` (most: ${sum() > 0 ? '+' : ''}${sum()}, ${positives()} pozitív)` : ''), also: extra || '' });
 }
 const FIGPOS = {};
+// Mezőfunkció-ikonok (Dave, 2026-12-30): mit lehet az adott mezőn csinálni
+const FUNC = { apacs: [['✚', 'Gyógyulás: helyben maradva 1 seb gyógyul']], kiowa: [['🪙', 'Vám: érkezéskor 1 prém (Tanguának)']], komancs: [['🔄', 'Csere: 1 prém → 2 arany']],
+  helldorf: [['🔄', 'Csere: 2 arany → 1 prém']], fort: [['🔫', 'Fegyver: 2 arany → 2. szintű fegyver (háborúban Merril ágyúja)']],
+  bolt: [['🛒', 'Kereskedés: felszerelés vásárlása a nyílt sorból, csere (2 prém → 1 arany, 2 arany → 1 prém)']], ranch: [['💰', 'Ranch-munka: +1 arany']],
+  vadasz: [['🏹', 'Vadászat: nyúl, szarvas, bölény → prém']], pecos: [['🏹', 'Vadászat: nyúl, szarvas, bölény → prém']],
+  nugget: [['⛏', 'Bányászat → arany (+1 arany, de Apacsok −1)']], kanyon: [['⛏', 'Bányászat → arany']], echo: [['🚂', 'Innen indul a Vasparipa']], tisztas: [['🔥', 'Tanácskozás helye (küldetések)']] };
+const COMM_ICON = n => INDIAN.includes(n) ? ['🪶', 'Indián közösség: tárgyalás, ajándék (prém), bizalom'] : ['🏠', 'Telepes közösség: tárgyalás, ajándék (arany), bizalom'];
+const COMM_RING = n => INDIAN.includes(n) ? '#9a4a24' : '#2b5d8a';
 function drawMap(me, myTurn) {
   const R = myTurn ? reach(me) : {};
   let s = `<rect x="0" y="0" width="400" height="640" fill="var(--zI)"/><rect x="400" y="0" width="330" height="640" fill="var(--zK)"/><rect x="730" y="0" width="270" height="640" fill="var(--zT)"/>
@@ -780,13 +788,16 @@ function drawMap(me, myTurn) {
       s += `<g><title>Vasparipa épül: ${NAME[x.from]} → ${NAME[x.to]} (${x.s}/${x.len}), összesen ${rr().n}/${RAIL_LEN} sín</title><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#c9a46a" stroke-width="5" stroke-dasharray="2 9" opacity=".55"/>${x.s ? `<line x1="${ax}" y1="${ay}" x2="${cx}" y2="${cy}" stroke="#c9a46a" stroke-width="12" stroke-dasharray="3 4"/>` : ''}<circle cx="${cx}" cy="${cy}" r="7" fill="#3a2a1a" stroke="#f2ead8" stroke-width="2"/></g>`; } }
   NODES.forEach(n => {
     const [x, y] = POS[n]; const go = R[n]; const com = COMM.includes(n);
+    const ic = [...(com ? [COMM_ICON(n)] : []), ...(FUNC[n] || [])];
     s += `<g class="node${go ? ' go' : ''}" ${go ? `data-a="move" data-v="${n}" role="button" tabindex="0" aria-label="Utazás ide: ${NAME[n]}"` : ''}>
-      <circle class="base" cx="${x}" cy="${y}" r="${com ? 34 : 28}" fill="var(--panel)" stroke="${com ? 'var(--ink)' : 'var(--mute)'}" stroke-width="${com ? 3 : 2}"/>
+      <title>${esc(NAME[n])}${ic.length ? ' – ' + ic.map(z => z[1]).join('; ') : ''}</title>
+      <circle class="base" cx="${x}" cy="${y}" r="${com ? 34 : 28}" fill="var(--panel)" stroke="${com ? COMM_RING(n) : 'var(--mute)'}" stroke-width="${com ? 5 : 2}"/>
+      ${ic.length ? `<rect x="${x - ic.length * 15 - 4}" y="${y + (com ? 60 : 54)}" width="${ic.length * 30 + 8}" height="30" rx="15" fill="#f6ecd4" stroke="${com ? COMM_RING(n) : '#8a7a5a'}" stroke-width="2" aria-hidden="true"/>` + ic.map((z, i) => `<text x="${x - (ic.length - 1) * 15 + i * 30}" y="${y + (com ? 82 : 76)}" text-anchor="middle" font-size="20" aria-hidden="true">${z[0]}</text>`).join('') : ''}
       <text x="${x}" y="${y + (com ? 52 : 46)}" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">${NAME[n]}</text>
-      ${go ? `<text x="${x}" y="${y + 70}" text-anchor="middle" font-size="14" fill="var(--sky)">${go.cost} akció</text>` : ''}</g>`;
+      ${go ? `<text x="${x}" y="${y + (ic.length ? (com ? 108 : 102) : 70)}" text-anchor="middle" font-size="14" fill="var(--sky)">${go.cost} akció</text>` : ''}</g>`;
     // jelölők a mező felett
     const mk = [];
-    G.war.filter(w => w.node === n).forEach(w => mk.push(w.age >= 1 ? ['#b3261e', '!', 'Háborús ok – PIROS: ha a forduló végén egyszerre 2 piros ok van a táblán, kitör a háború'] : ['#e0a800', '!', G.state === 'beke' ? 'Háborús ok – békében nem fordul pirosra, és nem tör ki miatta háború (csak ha a feszültség −4-re esik). Levétele +1 GYP.' : 'Háborús ok – SÁRGA (friss): a forduló végén pirosra fordul; 2 piros egyszerre = háború']));
+    G.war.filter(w => w.node === n).forEach(w => mk.push(w.age >= 1 ? ['#b3261e', '!', 'Háborús ok – PIROS: ha a forduló végén egyszerre 2 piros ok van a táblán, kitör a háború'] : ['#e0a800', '!', G.state === 'beke' ? 'Háborús ok – SÁRGA: békében is pirosra fordul; 2 piros egyszerre megtöri a békét. Levétele +1 GYP.' : 'Háborús ok – SÁRGA (friss): a forduló végén pirosra fordul; 2 piros egyszerre = háború']));
     G.tokens.filter(t => t.node === n).forEach(t => mk.push(['#222', (me && me.ch === 'S') || G.showHidden ? TOKNAME[t.type][0] : '?', 'Santer-jelölő']));
     if (G.patrols.includes(n)) mk.push(['#6b4fa0', 'J', 'Járőr']);
     if (G.herbMap[n] > 0) mk.push(['#3f8f4f', '🌿', `Gyógynövény: ${G.herbMap[n]} (Nscho-tschi gyűjti: érkezéskor 1)`, G.herbMap[n]]);
@@ -819,7 +830,8 @@ function drawMap(me, myTurn) {
   $('map').innerHTML = s;
   document.querySelectorAll('#map [data-fig]').forEach(g => { const id = g.dataset.fig, nx = +g.dataset.x, ny = +g.dataset.y, o = FIGPOS[id];
     if (o && (o[0] !== nx || o[1] !== ny) && g.animate) g.animate([{ transform: `translate(${o[0] - nx}px,${o[1] - ny}px)` }, { transform: 'translate(0px,0px)' }], { duration: 650, easing: 'ease-in-out' }); FIGPOS[id] = [nx, ny]; });
-  $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>';
+  $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>' +
+    '<span class="note fkey"><b style="color:#9a4a24">◯</b> indián közösség 🪶 · <b style="color:#2b5d8a">◯</b> telepes közösség 🏠 (tárgyalás, ajándék) · 🏹 vadászat · ⛏ bányászat · 🔄 csere · 🛒 kereskedés · 💰 munka · 🔫 fegyver · ✚ gyógyulás · 🪙 vám · 🚂 Vasparipa · 🔥 tanácskozás. Tipp: tartsd az egeret egy mezőn, és kiírja, mit lehet ott csinálni.</span>';
 }
 $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 
