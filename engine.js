@@ -403,7 +403,7 @@ function roll(men, cannon) { let h = cannon ? 2 : 0; for (let i = 0; i < men; i+
 function winPct(bonus, target, p) { let w = 0, n = 0; if (hasLegendW(p)) { for (let x = 1; x <= 6; x++) for (let y = 1; y <= 6; y++) { n++; if (Math.max(x, y) + bonus >= target) w++; } } else { for (let x = 1; x <= 6; x++) { n++; if (x + bonus >= target) w++; } } return Math.round(100 * w / n); }
 function battle(a, b, ac, bc, pl) { const r = check(a - 2 + (ac ? 1 : 0), 3 + b, pdie(pl).d); return { win: r.win, a: r.win ? 1 : 0, b: r.win ? 0 : 1, m: r.m, d: r.d, tot: r.tot, target: r.target }; }
 // Banditák elkergetése: általános akció (a token addig marad, amíg valaki el nem kergeti)
-function chaseBandit(p, pre) { log(`${nm(p)} megtámadja a banditákat`); const sb = G.santerBanda === p.pos, onRail = !railDone() && railHead().includes(p.pos); if (fightBandit(p, pre)) { gyp(p, 1, 'banditák'); if (onRail && !railStopped()) { gyp(p, 1, 'vasút'); log(`${nm(p)} szabaddá teszi a Vasparipa útját: +1 GYP a vasúttársaságtól`, 'good'); } if (sb && !banditAt(p.pos)) { G.santerBanda = null; gyp(p, 2, 'bosszú'); log(`${nm(p)} megbosszulja Intschu-tschunát: +2 GYP`, 'good'); } } }
+function chaseBandit(p, pre) { if (!pre) log(`${nm(p)} megtámadja a banditákat`); const sb = G.santerBanda === p.pos, onRail = !railDone() && railHead().includes(p.pos); if (fightBandit(p, pre)) { gyp(p, 1, 'banditák'); if (onRail && !railStopped()) { gyp(p, 1, 'vasút'); log(`${nm(p)} szabaddá teszi a Vasparipa útját: +1 GYP a vasúttársaságtól`, 'good'); } if (sb && !banditAt(p.pos)) { G.santerBanda = null; gyp(p, 2, 'bosszú'); log(`${nm(p)} megbosszulja Intschu-tschunát: +2 GYP`, 'good'); } } }
 // Bosszú (Dave, 2026-12-28): a Les az aranyúton után aki Santert párbajban legyőzi, +2 GYP (játékosonként egyszer)
 function revenge(w, l) { if (G.bosszu && l.ch === 'S' && w.ch !== 'S' && !(G.bosszuBy || []).includes(w.id)) { (G.bosszuBy = G.bosszuBy || []).push(w.id); gyp(w, 2, 'bosszú'); log(`${nm(w)} megbosszulja Intschu-tschunát: +2 GYP`, 'good'); } }
 // Rajtaütés (Tangua TA3): csata 4 harcos ↔ a közösség katonai értéke; nagy különbségű győzelem = VÉRENGZÉS (Dave, 2026-12-21)
@@ -413,7 +413,7 @@ function raid(p, pre) { const node = p.pos, B0 = Math.max(0, (G.mil[node] || 3) 
   if (G.talk.includes(node)) G.talk.splice(G.talk.indexOf(node), 1);
   if (r.m >= 3) { const old = G.trust[node]; G.trust[node] = old > 0 ? 0 : Math.max(-5, old - 2); G.massacre = { node, r: G.round }; log(`VÉRENGZÉS – ${CNAME[node]}! A bizalom ${old} → ${G.trust[node]}. A préri megrendül.`, 'big'); gyp(p, -1, 'vérengzés'); log(`${nm(p)} −1 GYP a vérengzésért`, 'bad'); }
   addWarCause(node, p); return true; }
-function fightBandit(p, pre) { const r = pre || battle(2 + p.wl, 3, p.cannon, false, p); if (r.win) { removeBandit(p.pos); trust('helldorf', 1, p); log(`${nm(p)} legyőzi a banditákat`, 'good'); } else { wound(p, 'banditák'); } return r.win; }
+function fightBandit(p, pre) { const r = pre || battle(2 + p.wl, 3, p.cannon, false, p); if (r.win) { removeBandit(p.pos); trust('helldorf', 1, p); log(`${nm(p)} legyőzi a banditákat: +1 GYP, Helldorf +1`, 'good'); } else { wound(p, 'banditák'); } return r.win; }
 // Támadás egy közösség ellen háborúban (Dave, 2026-12-21): erősebb közösség több GYP-t ér
 // Fix GYP, a közösség mezőjére nyomtatva; bárki bármelyik közösséget megtámadhatja (Dave, 2026-12-21)
 const ATTACK_PTS = { helldorf: 1, apacs: 2, komancs: 2, kiowa: 2, fort: 3 };
