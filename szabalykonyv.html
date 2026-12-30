@@ -108,7 +108,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
   <div class="cols">
     <div><h3>Térkép</h3><p>13 helyszín három zónában: <span class="tag">indián föld</span> <span class="tag g">határvidék</span> <span class="tag b">telepes terület</span>. Az utak összekötik a szomszédos helyszíneket.</p></div>
     <div><h3>Közösségek</h3><p>Öt közösség él a prérin: <b>Apacsok, Kiowák, Komancsok</b> (indiánok), <b>Helldorf</b> és <b>Fort Union</b> (telepesek). Mindegyiknek van <b>bizalom</b>-sávja (−5 és +5 között) és <b>katonai értéke</b>.</p></div>
-    <div><h3>Karakterlapok</h3><p>8 karakter. A karakternek nincs oldala, de a legtöbbnek <b>A és B speciális küldetései</b> vannak; hogy melyik él, azt a szövetségi állapot dönti el (béke, tűzszünet vagy háború).</p></div>
+    <div><h3>Karakterlapok</h3><p>8 karakter. A legtöbbnek <b>A és B oldala</b> van; hogy melyik él, azt a szövetségi állapot dönti el (béke, tűzszünet vagy háború).</p></div>
     <div><h3>Kártyák</h3><p><b>Küldetések</b> és <b>eszközök</b> egy közös húzópakliban, valamint egy <b>béke-</b> és egy <b>háborús pakli</b>, amelyek később kerülnek a játékba. <b>Eseménypakli</b> (24 lap): minden forduló végén egy esemény. Karakterenként <b>speciális küldetések</b>.</p></div>
     <div><h3>Nyersanyagok</h3><p><b>Arany</b> (a telepesek pénze) és <b>prém</b> (az indián területek pénze). Mellettük <b>sebjelölők</b> és <b>GYP-jelölők</b>.</p></div>
     <div><h3>Jelölők a térképen</h3><p>Háborús ok, tárgyalás-token, Santer jelölői, Merril járőrei, banditák, legendás állat, foglyok, gyógynövények (🌿, csak Nscho-tschivel), sínszakaszok.</p></div>
@@ -125,7 +125,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
     <li>Mindenki választ egy karaktert, és a bábuját a kezdőhelyére teszi (11. fejezet).</li>
     <li><b>Kezdő nyersanyag:</b> az indián karakterek (Winnetou, Tangua, Nscho-tschi) <b>2 prém</b>et kapnak, a többiek <b>2 arany</b>at és <b>1 prém</b>et.</li>
     <li>Mindenki húz <b>3 kártyát</b> a kezébe.</li>
-    <li><b>Speciális küldetések:</b> az A és a B küldetéseid közül is húzz 3-at, és tarts meg titokban 2-t. Old Shatterhand és Sam Hawkens csak egy készletből választ, mert nekik nincsenek B küldetéseik. Winnetou a <b>Békeszavak</b>, Tangua a <b>Haditollak</b> küldetést is megkapja.</li>
+    <li><b>Speciális küldetések:</b> mindkét oldalad küldetéseiből húzz 3-at, és tarts meg titokban 2-t. Old Shatterhand és Sam Hawkens csak egy készletből választ, mert nekik nincs B oldaluk. Winnetou a <b>Békeszavak</b>, Tangua a <b>Haditollak</b> küldetést is megkapja.</li>
     <li>A kezdőjátékos véletlenszerű, utána az óramutató járása szerint haladtok.</li>
   </ol>
 
@@ -159,7 +159,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
     <tr><td><b>Kártyahúzás</b></td><td>Csak lakott helyen (közösség, Kereskedőállomás, Echo-Cannon, Ranch). Elveszel <b>1 lapot a nyílt sorból</b>, vagy húzol <b>2 lapot vakon</b> a pakliból.</td></tr>
     <tr><td><b>Küldetés teljesítése</b></td><td>Kijátszol egy küldetéslapot a rajta jelölt helyszínen: kifizeted a költségét, teljesíted a feltételét, és megkapod a GYP-t és a hatást.</td></tr>
     <tr><td><b>Eszköz felvétele</b></td><td>Kijátszol egy eszközlapot (fegyver, ló, bányászeszköz stb.) a megfelelő helyen, és kifizeted az árát. Ettől kezdve a hatása tartós.</td></tr>
-    <tr><td><b>Speciális küldetés</b></td><td>Ha a titkos speciális küldetésed feltétele teljesül, felfordítod és megkapod a pontját. Csak az éppen élő (A vagy B) küldetéseid számítanak.</td></tr>
+    <tr><td><b>Speciális küldetés</b></td><td>Ha a titkos speciális küldetésed feltétele teljesül, felfordítod és megkapod a pontját. Csak a karaktered éppen aktív oldalán lévő küldetés számít.</td></tr>
     <tr><td><b>Helyszín munkája</b></td><td>Vadászat, bányászat, legendás állat megtámadása, vagy egy hely funkciójának újbóli használata, ha ott maradsz (6. fejezet).</td></tr>
     <tr><td><b>Háborús ok levétele</b></td><td>Leveszel egy háborús okot arról a helyszínről, ahol állsz. Ha közösségnél vagy, annak bizalma +1. A jutalom karakterenként más (9. fejezet).</td></tr>
     <tr><td><b>Párbaj</b></td><td>Kihívsz egy veled egy mezőn álló, nem sebesült karaktert (8. fejezet).</td></tr>
@@ -260,7 +260,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
   <p>Amikor először köttetik béke, a <b>békepaklit</b> belekeverjük a húzópakliba. Amikor először tör ki háború, a <b>háborús paklit</b>. Onnantól ezek a lapok is előkerülhetnek: a béke kereskedelmi és közösségi küldetéseket hoz, a háború ágyút, Gatlingot, Hadifestéket és harci küldetéseket.</p>
 
   <h3>Speciális küldetések</h3>
-  <p>Karakterenként külön, titkos küldetések, két sorban (A és B). Csak az éppen élő sor küldetései teljesíthetők. Feltételeik különlegesek, és több pontot érnek (általában 4–6 GYP).</p>
+  <p>Karakterenként külön, titkos küldetések, mindkét oldalra (A és B). Csak az éppen aktív oldal küldetései teljesíthetők. Feltételeik különlegesek, és több pontot érnek (általában 4–6 GYP).</p>
 
   <h3>Eseménylapok</h3>
   <p>Minden forduló végén felfordul egy esemény. Lehet háborús ok egy helyszínen, bizalomváltozás, banditák, préritűz, foglyok, vagy egy <b>legendás állat</b> megjelenése (8. fejezet).</p>
@@ -345,8 +345,8 @@ tr:nth-child(even) td { background: #fdf9f1; }
   <table>
     <tr><th style="width:18%">Állapot</th><th>Mikor</th><th>Mi változik</th></tr>
     <tr><td><b>Tűzszünet</b></td><td>A játék elején.</td><td>Semleges állapot. A háborús okok a forduló végén sárgáról pirosra fordulnak.</td></tr>
-    <tr><td><b>Háború</b></td><td>Forduló végén: egyszerre <b>2 piros</b> háborús ok van a térképen, <b>vagy</b> van háborús ok és a feszültség −5 vagy rosszabb.</td><td>A háborús okok lekerülnek, és aki lerakta őket, okonként <b>+2 GYP</b>-t kap. A háborús pakli bekerül. A speciális küldetések átfordulnak (A ↔ B). Lehet közösséget támadni, a párbaj +1 GYP-t ér, és a sínépítés 1 arannyal drágább.</td></tr>
-    <tr><td><b>Béke</b></td><td>Egy békepipás karakter 1 akcióval elszívja a pipát, ha a feszültség <b>legalább +12</b>, és <b>legalább 4 közösség bizalma pozitív</b>.</td><td>Minden háborús ok lekerül. A békepakli bekerül, a speciális küldetések átfordulnak (A ↔ B). <b>A béke törékeny:</b> a háborús okok béke idején is pirosra fordulnak, és ha a forduló végén egyszerre <b>két piros</b> háborús ok van a térképen (vagy a feszültség −5 vagy rosszabb), a béke megtörik, és kitör a háború. A békepaklinak két csábító lapja is háborús okot rak le: <i>Aranyláz a szent hegyen</i> (Nugget-tsil, +3 GYP, +2 arany) és <i>Telepesek a vadászmezőn</i> (Vadászterület, +3 GYP, Helldorf +1). A lerakott ok a teljesítőé. Ha Winnetou vagy Klekih-petra köti meg a békét, +1 GYP-t kap.</td></tr>
+    <tr><td><b>Háború</b></td><td>Forduló végén: egyszerre <b>2 piros</b> háborús ok van a térképen, <b>vagy</b> van háborús ok és a feszültség −5 vagy rosszabb.</td><td>A háborús okok lekerülnek, és aki lerakta őket, okonként <b>+2 GYP</b>-t kap. A háborús pakli bekerül. A karakterek oldalt váltanak. Lehet közösséget támadni, a párbaj +1 GYP-t ér, és a sínépítés 1 arannyal drágább.</td></tr>
+    <tr><td><b>Béke</b></td><td>Egy békepipás karakter 1 akcióval elszívja a pipát, ha a feszültség <b>legalább +12</b>, és <b>legalább 4 közösség bizalma pozitív</b>.</td><td>Minden háborús ok lekerül. A békepakli bekerül, a karakterek oldalt váltanak. <b>A béke törékeny:</b> a háborús okok béke idején is pirosra fordulnak, és ha a forduló végén egyszerre <b>két piros</b> háborús ok van a térképen (vagy a feszültség −5 vagy rosszabb), a béke megtörik, és kitör a háború. A békepaklinak két csábító lapja is háborús okot rak le: <i>Aranyláz a szent hegyen</i> (Nugget-tsil, +3 GYP, +2 arany) és <i>Telepesek a vadászmezőn</i> (Vadászterület, +3 GYP, Helldorf +1). A lerakott ok a teljesítőé. Ha Winnetou vagy Klekih-petra köti meg a békét, +1 GYP-t kap.</td></tr>
   </table>
   <p>Mindkét váltáskor (háború kitörésekor és békekötéskor) mindenki Tábortüze újra ég.</p>
 
@@ -360,8 +360,8 @@ tr:nth-child(even) td { background: #fdf9f1; }
     <tr><td>Tangua</td><td>Haditollnak teszi el (11. fejezet)</td></tr>
   </table>
 
-  <h3>A és B speciális küldetések</h3>
-  <p>A karakternek nincs oldala, de a legtöbbnek két sor speciális küldetése van (A és B), és a szövetségi állapot dönti el, melyik él. <b>Winnetou, Merril, Klekih-petra és Nscho-tschi:</b> béke és tűzszünet idején A, háborúban B. <b>Santer és Tangua:</b> tűzszünetben és háborúban A, békében B. <b>Old Shatterhand és Sam Hawkens</b> egy sorral játszik. Amikor az állapot változik, a másik sor küldetései lesznek teljesíthetők; néhány képesség is az állapothoz kötött (pl. a békepipa, Tangua uszítása).</p>
+  <h3>Az A és a B oldal</h3>
+  <p>A karakterek többségének két oldala van, és a szövetségi állapot dönti el, melyik él. <b>Winnetou, Merril, Klekih-petra és Nscho-tschi:</b> béke és tűzszünet idején A, háborúban B. <b>Santer és Tangua:</b> tűzszünetben és háborúban A, békében B. <b>Old Shatterhand és Sam Hawkens</b> mindig ugyanaz marad. Oldalváltáskor a képességek és a teljesíthető speciális küldetések is változnak.</p>
   <div class="box green"><b>Tárgyalás-token:</b> Winnetou rakja le tárgyaláskor (3 darab van). A következő bizalomvesztésből 1-et felfog az adott közösségnél, aztán lekerül. Tangua rajtaütéseinek ez a célpontja.</div>
 </section>
 
@@ -405,7 +405,7 @@ tr:nth-child(even) td { background: #fdf9f1; }
       <p>Mindig nála a <b>békepipa</b>. <b>Béketeremtő:</b> ha ő köti meg a békét, +1 GYP. Nyomolvasás.</p>
       <p><b>Játék vége:</b> béke +3.</p></div>
     <div class="ch"><h3>Old Shatterhand <span class="tag b">sápadtarcú</span></h3>
-      <div class="meta">Echo-Cannon (2 arany, 1 prém) · egy küldetéssor · nyomvadász</div>
+      <div class="meta">Echo-Cannon (2 arany, 1 prém) · nincs oldala · nyomvadász</div>
       <p><b>Vasököl</b> (ingyenes, körönként egyszer, bármikor a körében): egy vele egy mezőn álló karaktertől elvesz 1 lapot, vagy megsebzi.</p>
       <p>Speciális küldetései vadászathoz, legendás állatokhoz és trófeákhoz kötődnek (<b>Trófeafal</b>: 3 trófea). Nyomolvasás.</p>
       <p><b>Játék vége:</b> béke +3, tűzszünet +2.</p></div>
@@ -417,25 +417,25 @@ tr:nth-child(even) td { background: #fdf9f1; }
     <div class="ch"><h3>Merril ezredes <span class="tag b">sápadtarcú</span></h3>
       <div class="meta">Fort Union (2 arany, 1 prém) · A: béke és tűzszünet · B: háború · nyíltan mozog</div>
       <p><b>Járőr</b> (1 akció): egy legfeljebb 1 mezőnyire lévő Santer-jelölőt levesz, a helyére járőr kerül. Amelyik jelölőre rálép, azt ingyen leveszi.</p>
-      <p>Béke és tűzszünet idején nála a <b>békepipa</b>. Háborúban eladhatja az ágyúját (3 arany). Küldetései: banditajárőr, a fort védelme, felmentés.</p>
+      <p>Az A oldalon nála a <b>békepipa</b>. Háborúban eladhatja az ágyúját (3 arany). Küldetései: banditajárőr, a fort védelme, felmentés.</p>
       <p><b>Játék vége:</b> béke +3, háború +3.</p></div>
     <div class="ch"><h3>Tangua <span class="tag">indián</span></h3>
       <div class="meta">Kiowa falu (2 prém) · A: tűzszünet és háború · B: béke</div>
-      <p><b>Uszítás</b> (háborúban és tűzszünetben, 1 akció, körönként egyszer, indián falunál): bizalom −1, +1 lap és 1 <b>haditoll</b>. Ha a bizalom ettől 0 alá esik, +1 GYP. <b>Haditollak</b>: 8 uszításért pont.</p>
+      <p><b>Uszítás</b> (A oldal, 1 akció, körönként egyszer, indián falunál): bizalom −1, +1 lap és 1 <b>haditoll</b>. Ha a bizalom ettől 0 alá esik, +1 GYP. <b>Haditollak</b>: 8 uszításért pont.</p>
       <p><b>3 haditoll</b> és negatív feszültség esetén ingyen háborús okot rakhat oda, ahol áll. Neki nem kell kiowa vámot fizetnie, sőt a vám őt illeti. Ha Fort Unionba lép, a fort bizalma −1. <b>Rajtaütés</b>: tárgyalás-tokenes közösség ellen, a védelem −1-gyel; nagy győzelemnél <b>vérengzés</b> (a bizalom összeomlik, Tangua −1 GYP).</p>
       <p><b>Játék vége:</b> háború +5.</p></div>
     <div class="ch"><h3>Klekih-petra <span class="tag k">két világ között</span></h3>
       <div class="meta">Helldorf (2 arany, 1 prém) · A: béke és tűzszünet · B: háború</div>
       <p><b>Tanítás</b> (1 akció, közösségenként egyszer): bizalom +1, és ez a közösség többé nem eshet 0 alá. A 2. tanítástól +1 lap, a 3.-nál +2 GYP, az 5.-nél +3 GYP.</p>
-      <p>Béke és tűzszünet idején nála a <b>békepipa</b>. <b>Béketeremtő:</b> ha ő köti meg a békét, +1 GYP. <b>A golyó útjába</b> (B küldetés): átvesz 2 sebet egy legalább 2 sebes karaktertől (6 GYP), az Apacs puebloban ébred, és kihagy egy kört.</p>
+      <p>Az A oldalon nála a <b>békepipa</b>. <b>Béketeremtő:</b> ha ő köti meg a békét, +1 GYP. <b>A golyó útjába</b> (B): átvesz 2 sebet egy legalább 2 sebes karaktertől (6 GYP), az Apacs puebloban ébred, és kihagy egy kört.</p>
       <p><b>Játék vége:</b> béke +4.</p></div>
     <div class="ch"><h3>Nscho-tschi <span class="tag">indián</span></h3>
       <div class="meta">Tanácskozás tisztása (2 prém) · A: béke és tűzszünet · B: háború</div>
       <p><b>Gyógynövény:</b> érkezéskor 1-et begyűjt onnan, ahol 🌿 van (legfeljebb 6 lehet nála). <b>Gyógyítás</b> (1 akció, 1 gyógynövény): egy másik karakter sebe −1, és Nscho-tschi +1 GYP-t kap. A 3. gyógyítástól 2 sebet gyógyít.</p>
-      <p><b>Gyógyszer:</b> a Kereskedőállomáson 2 gyógynövény = 2 GYP. Béke és tűzszünet idején nála a <b>békepipa</b>.</p>
+      <p><b>Gyógyszer:</b> a Kereskedőállomáson 2 gyógynövény = 2 GYP. Az A oldalon nála a <b>békepipa</b>.</p>
       <p><b>Játék vége:</b> béke +5.</p></div>
     <div class="ch"><h3>Sam Hawkens <span class="tag b">sápadtarcú</span></h3>
-      <div class="meta">Vadászterület (2 arany, 1 prém) · egy küldetéssor</div>
+      <div class="meta">Vadászterület (2 arany, 1 prém) · nincs oldala</div>
       <p><b>Mentor:</b> +1 GYP, ha valaki vele egy mezőn küldetést teljesít. <b>Prémvadász:</b> vadászatnál +1 prém. Mary (öszvér) és Liddy (puska) olcsóbb neki. Nyomolvasás.</p>
       <p>Küldetései: Mary befogása (Ranch), Liddy, kincstérkép, zöldfülű kiképzése.</p>
       <p><b>Játék vége:</b> tűzszünet +3, háború +3.</p></div>
