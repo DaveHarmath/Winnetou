@@ -290,7 +290,8 @@ const peaceReady = () => sum() >= peaceSum() && positives() >= peacePos();
 const redCount = () => G.war.filter(w => w.age >= 1).length;
 const STEP_WAR_SUM = -5, STEP_WAR_RED = 1;
 const warSum = () => G.step ? STEP_WAR_SUM : WAR_SUM, warRed = () => G.step ? STEP_WAR_RED : WAR_RED;
-const warTrigger = () => G.state !== 'haboru' && G.war.length > 0 && (sum() <= warSum() || (G.state !== 'beke' && redCount() >= warRed()));
+const warTrigger = () => G.state !== 'haboru' && G.war.length > 0 && (sum() <= warSum() || redCount() >= (G.state === 'beke' ? PEACE_BREAK_RED : warRed()));
+const PEACE_BREAK_RED = 2; // törékeny béke (Dave, 2026-12-30): békében is pirosra fordulnak az okok, 2 piros megtöri a békét
 function makePeace(p) { if (G.state === 'beke') return; G.state = 'beke'; G.peaceRound = G.peaceRound || G.round; G.everPeace = true; log(`BÉKE – ${nm(p)} békét köt`, 'big'); if (G.war.length) log(`A békekötéssel mind a ${G.war.length} háborús ok lekerül a tábláról`); G.players.forEach(q => q.fire = true); log('A békekötéskor mindenki tábortüze újra fellobban', 'good');
   if (p.ch === 'W' || p.ch === 'K') { gyp(p, 1, 'béketeremtés'); log(`${nm(p)}: +1 GYP, mert ő kötötte meg a békét`, 'good'); } // béketeremtő bónusz (Dave, 2026-12-27)
   G.notice = { t: 'BÉKE!', s: `Mindenki Tábortüze újra ég (+1 akció). ${nm(p)} békét kötött${G.war.length ? `, és mind a ${G.war.length} háborús ok lekerül a tábláról` : ''}. A karakterek oldalt váltanak, és a békepakli bekerül.` }; G.war = []; switchSides(); // Dave, 2026-12-21: békekötéskor minden háborús ok lekerül
@@ -299,7 +300,7 @@ function startWar() { if (G.state === 'haboru') return;
   { const old = G.war.slice().sort((a, b) => b.age - a.age)[0], owners = G.war.map(w => G.players.find(q => q.id === w.owner)).filter(Boolean); // felugró ablak: miért tört ki (Dave, 2026-12-25)
     const reds = G.war.filter(w => w.age >= 1).map(w => NAME[w.node]); const why = sum() <= warSum() ? `A feszültség (a bizalmak összege) ${sum()}, vagyis ${warSum()} vagy annál rosszabb.` : reds.length >= warRed() ? `Egyszerre ${reds.length} piros háborús ok volt a táblán (${reds.join(', ')}), és senki nem vette le őket.` : '';
     G.players.forEach(q => q.fire = true); log('A háború kitörésekor mindenki tábortüze újra fellobban', 'good');
-    G.notice = { t: 'HÁBORÚ tört ki!', s: `${why} Mindenki Tábortüze újra ég (+1 akció). A háborús okok lekerülnek${owners.length ? `; aki lerakta őket, +2 GYP-t kap: ${[...new Set(owners.map(nm))].join(', ')}` : ''}. A karakterek oldalt váltanak, és a háborús pakli bekerül.` }; }
+    G.notice = { t: G.state === 'beke' ? 'A béke megtört – HÁBORÚ!' : 'HÁBORÚ tört ki!', s: `${G.state === 'beke' ? 'A békét nem védték meg. ' : ''}${why} Mindenki Tábortüze újra ég (+1 akció). A háborús okok lekerülnek${owners.length ? `; aki lerakta őket, +2 GYP-t kap: ${[...new Set(owners.map(nm))].join(', ')}` : ''}. A karakterek oldalt váltanak, és a háborús pakli bekerül.` }; }
   G.state = 'haboru'; G.warRound = G.warRound || G.round; G.everWar = true;
   G.war.forEach(w => { const o = G.players.find(q => q.id === w.owner); if (o) { gyp(o, 2, 'háborús ok'); o.st.warCauseGyp += 2; } });
   G.war = []; G.sacked = []; log('HÁBORÚ tört ki!', 'big'); switchSides(); if (!G.warDeckIn) { G.warDeckIn = true; G.deck.push(...warDeck()); shuffle(G.deck); } }
@@ -320,7 +321,10 @@ function keepTwo(p, pool) { // a karakter-függő vagy itt halott lapokat dobja 
 }
 function peaceDeck() { return [M('Kereskedelmi szerződés', ['fort', 'komancs'], {}, 2), M('Közös piac', ['bolt', 'helldorf'], {}, 2), M('Közös vadászat', ['vadasz'], {}, 3),
   M('Ünnepi lakoma', ['apacs'], { pr: 2 }, 2, p => COMM.forEach(c => trust(c, 1, p))), M('Iskola', ['helldorf'], {}, 2), M('Békés vásár', ['komancs'], {}, 2, p => p.ar++), M('Lóvásár a kiowáknál', ['kiowa'], {}, 2, p => p.ar++),
-  E('Vasúti koncesszió', {}, p => { layRail(p); layRail(p); gyp(p, 2, 'normál'); }, 'rail')].map(withReward); }
+  E('Vasúti koncesszió', {}, p => { layRail(p); layRail(p); gyp(p, 2, 'normál'); }, 'rail'),
+  // békeszegő csábítások (Dave, 2026-12-30: a békepakliban is legyen háborús okot lerakó lap)
+  M('Aranyláz a szent hegyen', ['nugget'], {}, 3, p => { p.ar += 2; addWarCause('nugget', p); }),
+  M('Telepesek a vadászmezőn', ['vadasz'], {}, 3, p => { trust('helldorf', 1, p); addWarCause('vadasz', p); })].map(withReward); }
 function warDeck() { return [E('Ágyú', { ar: 2 }, p => p.cannon = true, 'cannon'), E('Gatling', { ar: 2 }, p => p.cannon = true, 'cannon'), M('Rajtaütés', ['helldorf', 'echo', 'ranch'], {}, 3, p => trust('helldorf', -1, p), p => CH[p.ch].ind),
   M('Felmentő sereg', ['fort', 'helldorf'], {}, 3, null, p => !CH[p.ch].ind), M('Haditánc', ['apacs', 'kiowa', 'komancs'], {}, 2, null, p => CH[p.ch].ind), M('Lőporraktár', ['fort'], {}, 2),
   E('Hadifesték', {}, p => p.cannon = true, 'cannon'), M('Haditanács', ['kiowa'], {}, 2)]; }
@@ -784,7 +788,9 @@ const STORY_CAT = ['L', 'L', 'L', 'L', 'L', 'H', 'H', 'H', 'H', 'H', 'H', 'B', '
 const STORY_MIX = { small: { L: 5, H: 6, B: 4, F: 1, O: 1, K: 5, E: 2, A: 2 }, big: { L: 4, H: 5, B: 3, F: 1, O: 1, K: 4, E: 2, A: 2 } }; // A = kaland (a kalandok kikapcsolásával 0) // 2–3 fő: 24 lap; 4–6 fő: 20 lap
 function buildStory(n, kal) { const mix = STORY_MIX[n <= 3 ? 'small' : 'big'], out = [];
   Object.keys(mix).forEach(c => out.push(...shuffle(STORY_CAT.map((x, i) => x === c && (kal === true || i < 24) ? i : -1).filter(i => i >= 0)).slice(0, mix[c])));
-  return shuffle(out); }
+  const D = shuffle(out), half = Math.ceil(D.length / 2), isH = i => STORY_CAT[i] === 'H'; // garantált konfliktus (Dave, 2026-12-30): az első felében legalább 2 háborús ok
+  for (let k = 0; k < 2; k++) { if (D.slice(0, half).filter(isH).length >= 2) break; const j = D.findIndex((x, i) => i >= half && isH(x)); if (j < 0) break; const cand = D.map((x, i) => i).filter(i => i < half && !isH(D[i])); const i = cand[Math.floor(rnd() * cand.length)]; [D[i], D[j]] = [D[j], D[i]]; }
+  return D; }
 const STORY_NEV = ['Öreg Efraim', 'A Dogfish fekete párduca', 'A sasfészek sasa', 'Fehér bölény', 'A vén bölénybika', 'Apacs lovak tűzvízért', 'Fekete Sas, a hírvivő', 'Felégetett farm – hamis nyomok', 'A főnök fia', 'Ogellallák az Echo-Cannonnál', 'Csapda a félszigeten', 'Railtroublerek', 'A cölöptologatók', 'A kukluxosok', 'Trampok – a vörös Cornel', 'Elhurcolt telepesek', 'Támadás a fort ellen', 'Ave Maria Helldorfban', 'Pida szava', 'Fogolyért fogoly', 'Örök béke a tónál', 'Békekonferencia a fortban', 'Földmérők az apacs földön', 'Préritűz', 'Les az aranyúton', 'Tangua térde', 'Az Engel-ház lángjai', 'Lord Castlepool lepkéi'];
 const STORY_NO = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 18, 19, 22, 20, 25, 26, 29, 30, 31, 32, 33, 39, 41, 14, 15, 45, 52]; // naplószám a naplócsomag szerint (1–44 eseménylap, 45–56 kalandok)
 // ---------- Kalandok és láncok (Dave, 2026-12-28): a kalandot az veszi magához, aki elsőként a kezdőmezőre ér, és lépésenként végigviszi ----------
@@ -846,7 +852,7 @@ function playGame(chars, seed, verbose) {
     else G.players.forEach(p => { G.cur = p; takeTurn(p); });
     // forduló vége
     if (warTrigger()) startWar(); // 2 piros háborús ok egyszerre, vagy feszültség ≤ −5 (Dave, 2026-12-28)
-    if (G.state !== 'beke') G.war.forEach(w => w.age++); // sárga → piros (béke idején nem fordul)
+    G.war.forEach(w => w.age++); // sárga → piros (Dave, 2026-12-30: békében is – törékeny béke)
     const sid = G.story.shift(); if (sid !== undefined) { STORY[sid](G); G.storyLog.push(STORY_NEV[sid]); log('esemény: ' + STORY_NEV[sid]); }
     G.discard.push(G.row.shift()); G.row.push(drawCard());
     // a gyógynövény nem nő vissza: csak ott van, amíg Nscho-tschi fel nem veszi (Dave, 2026-12-27)

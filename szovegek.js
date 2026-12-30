@@ -24,6 +24,8 @@ const CARD_TXT = {
   'Békeüzenet': 'Komancsok +2 (Winnetounak +1 GYP)',
   'Vadászverseny': 'Feltétel: vad 2. szintű fegyverrel (Old Shatterhandnek +1 GYP)',
   'Hamis térkép': '+2 arany, Helldorf −1',
+  'Aranyláz a szent hegyen': '+2 arany, de háborús ok a Nugget-tsilnél (a te jelölőd)',
+  'Telepesek a vadászmezőn': 'Helldorf +1, de háborús ok a Vadászterületen (a te jelölőd)',
   'Erődítés': 'Fort Union +1',
   'Kiowa vámszedő': 'Kiowák +1, Apacsok −1',
   'Kenuval a Pecoson': '',
