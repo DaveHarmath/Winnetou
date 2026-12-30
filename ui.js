@@ -769,12 +769,12 @@ function specCard(s, p, extra, cls) { const d = s.def || s;
 }
 const FIGPOS = {};
 // Mezőfunkció-ikonok (Dave, 2026-12-30): mit lehet az adott mezőn csinálni
-const FUNC = { apacs: [['✚', 'Gyógyulás: helyben maradva 1 seb gyógyul']], kiowa: [['🪙', 'Vám: érkezéskor 1 prém (Tanguának)']], komancs: [['🔄', 'Csere: 1 prém → 2 arany']],
-  helldorf: [['🔄', 'Csere: 2 arany → 1 prém']], fort: [['🔫', 'Fegyver: 2 arany → 2. szintű fegyver (háborúban Merril ágyúja)']],
-  bolt: [['🛒', 'Kereskedés: felszerelés vásárlása a nyílt sorból, csere (2 prém → 1 arany, 2 arany → 1 prém)']], ranch: [['💰', 'Ranch-munka: +1 arany']],
+const FUNC = { apacs: [['✚', 'Gyógyulás: helyben maradva 1 seb gyógyul']], kiowa: [['🪙', 'Vám: érkezéskor 1 prém (Tanguának)']], komancs: [['🤝', 'Csere: 1 prém → 2 arany']],
+  helldorf: [['🤝', 'Csere: 2 arany → 1 prém']], fort: [['⚔️', 'Fegyver: 2 arany → 2. szintű fegyver (háborúban Merril ágyúja)']],
+  bolt: [['⚖️', 'Kereskedés: felszerelés vásárlása a nyílt sorból, csere (2 prém → 1 arany, 2 arany → 1 prém)']], ranch: [['💰', 'Ranch-munka: +1 arany']],
   vadasz: [['🏹', 'Vadászat: nyúl, szarvas, bölény → prém']], pecos: [['🏹', 'Vadászat: nyúl, szarvas, bölény → prém']],
-  nugget: [['⛏', 'Bányászat → arany (+1 arany, de Apacsok −1)']], kanyon: [['⛏', 'Bányászat → arany']], echo: [['🚂', 'Innen indul a Vasparipa']], tisztas: [['💬', 'Tanácskozás helye: nincs saját akciója, de sok küldetés ide visz (pl. Tanács a tisztáson)']] };
-const COMM_ICON = n => INDIAN.includes(n) ? ['🪶', 'Indián közösség: tárgyalás, ajándék (prém), bizalom'] : ['🏠', 'Telepes közösség: tárgyalás, ajándék (arany), bizalom'];
+  nugget: [['⛏', 'Bányászat → arany (+1 arany, de Apacsok −1)']], kanyon: [['⛏', 'Bányászat → arany']], echo: [['🚂', 'Innen indul a Vasparipa']] };
+const COMM_ICON = n => INDIAN.includes(n) ? ['🪶', 'Indián közösség: tárgyalás, ajándék (prém), bizalom'] : ['🤠', 'Telepes közösség: tárgyalás, ajándék (arany), bizalom'];
 const COMM_RING = n => INDIAN.includes(n) ? '#9a4a24' : '#2b5d8a';
 const NODE_MK = {}, NODE_GO = {}; let armedN = null;
 // Érintőképernyőn (Dave, 2026-12-30): az első koppintás a mezőre kiírja, mit lehet ott csinálni; a második koppintás utazik oda
@@ -845,7 +845,7 @@ function drawMap(me, myTurn) {
   document.querySelectorAll('#map [data-fig]').forEach(g => { const id = g.dataset.fig, nx = +g.dataset.x, ny = +g.dataset.y, o = FIGPOS[id];
     if (o && (o[0] !== nx || o[1] !== ny) && g.animate) g.animate([{ transform: `translate(${o[0] - nx}px,${o[1] - ny}px)` }, { transform: 'translate(0px,0px)' }], { duration: 650, easing: 'ease-in-out' }); FIGPOS[id] = [nx, ny]; });
   $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>' +
-    '<span class="note fkey"><b style="color:#9a4a24">◯</b> indián közösség 🪶 · <b style="color:#2b5d8a">◯</b> telepes közösség 🏠 (tárgyalás, ajándék) · 🏹 vadászat · ⛏ bányászat · 🔄 csere · 🛒 kereskedés · 💰 munka · 🔫 fegyver · ✚ gyógyulás · 🪙 vám · 🚂 Vasparipa · 💬 tanácskozás (küldetések). Tipp: számítógépen tartsd az egeret egy mezőn, telefonon koppints rá egyszer – kiírja, mit lehet ott csinálni (a második koppintás utazik).</span>';
+    '<span class="note fkey"><b style="color:#9a4a24">◯</b> indián közösség 🪶 · <b style="color:#2b5d8a">◯</b> telepes közösség 🤠 (tárgyalás, ajándék) · 🏹 vadászat · ⛏ bányászat · 🤝 csere · ⚖️ kereskedés · 💰 munka · ⚔️ fegyver · ✚ gyógyulás · 🪙 vám · 🚂 Vasparipa. Tipp: számítógépen tartsd az egeret egy mezőn, telefonon koppints rá egyszer – kiírja, mit lehet ott csinálni (a második koppintás utazik).</span>';
 }
 $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 
