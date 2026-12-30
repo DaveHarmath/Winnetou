@@ -776,6 +776,18 @@ const FUNC = { apacs: [['✚', 'Gyógyulás: helyben maradva 1 seb gyógyul']], 
   nugget: [['⛏', 'Bányászat → arany (+1 arany, de Apacsok −1)']], kanyon: [['⛏', 'Bányászat → arany']], echo: [['🚂', 'Innen indul a Vasparipa']], tisztas: [['🔥', 'Tanácskozás helye (küldetések)']] };
 const COMM_ICON = n => INDIAN.includes(n) ? ['🪶', 'Indián közösség: tárgyalás, ajándék (prém), bizalom'] : ['🏠', 'Telepes közösség: tárgyalás, ajándék (arany), bizalom'];
 const COMM_RING = n => INDIAN.includes(n) ? '#9a4a24' : '#2b5d8a';
+const NODE_MK = {}, NODE_GO = {}; let armedN = null;
+// Érintőképernyőn (Dave, 2026-12-30): az első koppintás a mezőre kiírja, mit lehet ott csinálni; a második koppintás utazik oda
+function nodeInfo(g, n) { const box = $('nodeinfo'); if (!box) return; const com = COMM.includes(n), ic = [...(com ? [COMM_ICON(n)] : []), ...(FUNC[n] || [])];
+  box.innerHTML = `<b>${esc(NAME[n])}</b>${com ? ` <span class="small">(bizalom: ${G.trust[n] > 0 ? '+' : ''}${G.trust[n]})</span>` : ''}<ul>${ic.map(z => `<li>${z[0]} ${esc(z[1])}</li>`).join('')}${(NODE_MK[n] || []).map(m => `<li><span class="mkdot" style="background:${m[0]}">${esc(m[1])}</span> ${esc(m[2])}</li>`).join('')}</ul>${NODE_GO[n] ? `<div class="go">Koppints újra a mezőre: utazás ide (${NODE_GO[n]} akció)</div>` : ''}`;
+  const r = g.getBoundingClientRect(), w = $('mapwrap').getBoundingClientRect(); box.hidden = false;
+  const bw = box.offsetWidth, left = Math.max(4, Math.min(w.width - bw - 4, r.left - w.left + r.width / 2 - bw / 2)); box.style.left = left + 'px';
+  const top = r.bottom - w.top + 4; box.style.top = (top + box.offsetHeight > w.height ? Math.max(4, r.top - w.top - box.offsetHeight - 4) : top) + 'px'; }
+document.addEventListener('click', e => { const box = $('nodeinfo'); const g = e.target.closest('#map .node');
+  if (!g) { if (box && !e.target.closest('#nodeinfo')) { box.hidden = true; armedN = null; } return; }
+  if (!lastTouch) return; const n = g.dataset.n;
+  if (armedN === n) { armedN = null; if (box) box.hidden = true; if (g.classList.contains('go')) return; e.stopPropagation(); e.preventDefault(); return; }
+  e.stopPropagation(); e.preventDefault(); armedN = n; nodeInfo(g, n); }, true);
 function drawMap(me, myTurn) {
   const R = myTurn ? reach(me) : {};
   let s = `<rect x="0" y="0" width="400" height="640" fill="var(--zI)"/><rect x="400" y="0" width="330" height="640" fill="var(--zK)"/><rect x="730" y="0" width="270" height="640" fill="var(--zT)"/>
@@ -789,7 +801,8 @@ function drawMap(me, myTurn) {
   NODES.forEach(n => {
     const [x, y] = POS[n]; const go = R[n]; const com = COMM.includes(n);
     const ic = [...(com ? [COMM_ICON(n)] : []), ...(FUNC[n] || [])];
-    s += `<g class="node${go ? ' go' : ''}" ${go ? `data-a="move" data-v="${n}" role="button" tabindex="0" aria-label="Utazás ide: ${NAME[n]}"` : ''}>
+    NODE_GO[n] = go ? go.cost : 0;
+    s += `<g class="node${go ? ' go' : ''}" data-n="${n}" ${go ? `data-a="move" data-v="${n}" role="button" tabindex="0" aria-label="Utazás ide: ${NAME[n]}"` : ''}>
       <title>${esc(NAME[n])}${ic.length ? ' – ' + ic.map(z => z[1]).join('; ') : ''}</title>
       <circle class="base" cx="${x}" cy="${y}" r="${com ? 34 : 28}" fill="var(--panel)" stroke="${com ? COMM_RING(n) : 'var(--mute)'}" stroke-width="${com ? 5 : 2}"/>
       ${ic.length ? `<rect x="${x - ic.length * 15 - 4}" y="${y + (com ? 60 : 54)}" width="${ic.length * 30 + 8}" height="30" rx="15" fill="#f6ecd4" stroke="${com ? COMM_RING(n) : '#8a7a5a'}" stroke-width="2" aria-hidden="true"/>` + ic.map((z, i) => `<text x="${x - (ic.length - 1) * 15 + i * 30}" y="${y + (com ? 82 : 76)}" text-anchor="middle" font-size="20" aria-hidden="true">${z[0]}</text>`).join('') : ''}
@@ -807,6 +820,7 @@ function drawMap(me, myTurn) {
     if (n === 'vadasz' && G.huntedVadasz) mk.push(['#8a6a44', 'V', 'Vita a zsákmányon (Klekih-petra KA3)']);
     if (G.fogoly === n) mk.push(['#8a5a2b', 'F', 'Foglyok']);
     (G.kal || []).filter(k => !k.done && k.node === n).forEach(k => { const h0 = k.holder === null ? null : G.players[k.holder], s = kalStep(k); mk.push(['#7a3fa0', 'K', h0 ? `Kaland: ${KAL[k.id].nev} – ${s.nev} (${CH[h0.ch].nev} viszi). ${s.desc}` : `Kaland: ${KAL[k.id].nev} – aki elsőként ideér, magához veszi`]); });
+    NODE_MK[n] = mk.map(m => [m[0], m[1], m[2]]);
     mk.forEach(([c, t, title, badge], i) => { const mx = x - (mk.length - 1) * 13 + i * 26, my = y - (com ? 50 : 44);
       s += `<g><title>${esc(title)}</title><circle cx="${mx}" cy="${my}" r="12" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(t)}</text>${badge ? `<text x="${mx + 10}" y="${my + 14}" text-anchor="middle" font-size="12" font-weight="800" fill="#1f5e2c" stroke="#fff" stroke-width="3" paint-order="stroke">${badge}</text>` : ''}</g>`; });
   });
@@ -831,7 +845,7 @@ function drawMap(me, myTurn) {
   document.querySelectorAll('#map [data-fig]').forEach(g => { const id = g.dataset.fig, nx = +g.dataset.x, ny = +g.dataset.y, o = FIGPOS[id];
     if (o && (o[0] !== nx || o[1] !== ny) && g.animate) g.animate([{ transform: `translate(${o[0] - nx}px,${o[1] - ny}px)` }, { transform: 'translate(0px,0px)' }], { duration: 650, easing: 'ease-in-out' }); FIGPOS[id] = [nx, ny]; });
   $('legend').innerHTML = G.players.map(p => `<span style="--c:${COLOR[p.ch]}"><i></i>${esc(nm(p))}${seen(p) ? '' : ' (lábnyom)'}</span>`).join('') + '<span class="note">A lábnyom a karakter színe; a legsötétebb a legfrissebb.</span>' +
-    '<span class="note fkey"><b style="color:#9a4a24">◯</b> indián közösség 🪶 · <b style="color:#2b5d8a">◯</b> telepes közösség 🏠 (tárgyalás, ajándék) · 🏹 vadászat · ⛏ bányászat · 🔄 csere · 🛒 kereskedés · 💰 munka · 🔫 fegyver · ✚ gyógyulás · 🪙 vám · 🚂 Vasparipa · 🔥 tanácskozás. Tipp: tartsd az egeret egy mezőn, és kiírja, mit lehet ott csinálni.</span>';
+    '<span class="note fkey"><b style="color:#9a4a24">◯</b> indián közösség 🪶 · <b style="color:#2b5d8a">◯</b> telepes közösség 🏠 (tárgyalás, ajándék) · 🏹 vadászat · ⛏ bányászat · 🔄 csere · 🛒 kereskedés · 💰 munka · 🔫 fegyver · ✚ gyógyulás · 🪙 vám · 🚂 Vasparipa · 🔥 tanácskozás. Tipp: számítógépen tartsd az egeret egy mezőn, telefonon koppints rá egyszer – kiírja, mit lehet ott csinálni (a második koppintás utazik).</span>';
 }
 $('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.a) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 
