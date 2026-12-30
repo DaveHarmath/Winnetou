@@ -685,7 +685,16 @@ function peaceMove(p) { // pipa-elszívás
 // Fordulónként: 2 mozgás (+1 lóval; 1 mozgással 1–2 mezőt mész) és 4 helyszíni akció. Lépésenként 1–2 akció, körbe; bármikor passzolhatsz.
 // Ha mindenki passzolt: vége a fordulónak. Aki először passzolt, az kezdi a következőt.
 const STEP_MV = 2, STEP_LA = 3;
-function stepRoundStart() { G.players.forEach(p => { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
+// Tervezős mód (Dave, 2026-12-31): akciótokenek a karaktertáblán. Lépésenként 2 token, sorrendben; a következő lépés 2 tokenjét előre le kell rakni.
+// A karakter oldala adja a tokeneket [mozgás, helyszíni] (tesztértékek); ló +1 mozgás, tábortűz +1 helyszíni. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit.
+const PLAN_TOK = { W: { A: [3, 3], B: [2, 4] }, OS: { X: [3, 3] }, SH: { X: [3, 3] }, S: { A: [3, 3], B: [2, 4] }, T: { A: [3, 3], B: [2, 4] }, M: { A: [3, 3], B: [3, 3] }, K: { A: [3, 3], B: [3, 3] }, N: { A: [3, 3], B: [3, 3] } };
+const TOKN = { mv: 'mozgás', la: 'helyszíni' }, TOKI = { mv: '🥾', la: '✋' };
+function planPool(p) { const c = PLAN_TOK[p.ch] || {}, t = c[p.side] || c.X || [3, 3]; return { mv: t[0] + (p.horse ? 1 : 0), la: Math.max(0, t[1] - (p.lost || 0)) }; }
+function planLeft(p) { return (p.pool ? p.pool.mv + p.pool.la : 0) + (p.q || []).reduce((s, x) => s + x.length, 0); }
+function planAI(p) { while ((p.q || (p.q = [])).length < 2 && p.pool.mv + p.pool.la > 0) { const pr = [];
+    for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const away = p.goal && p.goal.node !== p.pos; let k = i === 0 ? (away && p.pool.mv ? 'mv' : p.pool.la ? 'la' : 'mv') : (pr[0] === 'mv' ? (p.pool.la ? 'la' : 'mv') : (p.pool.mv && away ? 'mv' : p.pool.la ? 'la' : 'mv')); p.pool[k]--; pr.push(k); }
+    p.q.push(pr); } }
+function stepRoundStart() { G.players.forEach(p => { if (G.plan) { p.pool = planPool(p); p.q = []; p.mv = 0; p.la = 0; } else { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); } p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
 function stepPass(p) { if (p.passed) return; p.passed = true; if (G.firstPass == null) G.firstPass = p.id; log(`${nm(p)} passzol (pihen a forduló végéig)`); }
 function turnStart(p) {
   if (p.skip) { p.skip = 0; return false; }
@@ -695,6 +704,11 @@ function turnStart(p) {
   if (p.ch === 'OS') { const q = G.players.find(q => q !== p && q.pos === p.pos); if (q) { log(`${nm(p)} Vasököl: ${nm(q)}`); if (q.ch === 'SH' && hasSpec(q, 'Kotel')) complete(q, 'Kotel'); else if (q.hand.length && p.hand.length < 5) { addHand(p, q.hand.splice(Math.floor(rnd() * q.hand.length), 1)[0]); } else wound(q, 'Vasököl'); } }
   return true; }
 function aiStep(p) { if (!p.started) { p.started = 1; if (!turnStart(p)) { stepPass(p); return; } }
+  if (G.plan) { // a gép tokenenként dönt (egyszerűsítés: a cél felé mozog, a célnál helyszíni akciót használ)
+    for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { if (!p.goal) { p.goal = chooseTarget(p); p.goalAge = 0; }
+      const here = !p.goal || p.goal.node === p.pos; const k = (here && p.pool.la) || !p.pool.mv ? 'la' : 'mv'; p.pool[k]--;
+      p.mv = k === 'mv' ? 1 : 0; p.la = k === 'la' ? 1 : 0; const f0 = p.fire; takeTurn(p, true); if (f0 && !p.fire) p.pool.la++; } p.mv = 0; p.la = 0; // tábortűz: +1 helyszíni token
+    if (planLeft(p) <= 0) stepPass(p); return; }
   if (p.mv + p.la <= 0) { stepPass(p); return; }
   const n0 = p.mv + p.la; takeTurn(p, true); if (p.mv + p.la >= n0) stepPass(p); else if (p.mv + p.la <= 0) stepPass(p); }
 function takeTurn(p, step) {
@@ -840,7 +854,7 @@ function playGame(chars, seed, verbose) {
   SEED = seed;
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 }, mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [],
     taught: {}, deck: baseDeck(), discard: [], row: [], story: buildStory(chars.length), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose, cannonSold: false,
-    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], simple: true, step: typeof STEP_MODE !== 'undefined' && !!STEP_MODE };
+    talk: [], negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], simple: true, step: typeof STEP_MODE !== 'undefined' && !!STEP_MODE, plan: typeof PLAN_MODE !== 'undefined' && !!PLAN_MODE };
   chars.forEach((c, i) => G.players.push(newPlayer(c, i)));
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel kerül a térképre (Dave, 2026-12-27)
   for (let i = 0; i < 6; i++) G.row.push(drawCard());

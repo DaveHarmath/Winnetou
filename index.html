@@ -277,13 +277,14 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
         <label for="seed" style="margin-top:10px">Véletlenmag (ugyanazzal a maggal ugyanaz a pakli)</label>
         <input id="seed" inputmode="numeric">
         <label style="margin-top:10px;font-weight:400"><input type="checkbox" id="stepmode"> <b>Passzolós fordulók (teszt)</b> – lépésenként 1–2 akció, körbe; fordulónként 2 mozgás (+1 lóval; 1 mozgás = 1 vagy 2 mező) és 3 helyszíni akció; nehezebb béke, erősebb játék végi bónusz; aki passzol, pihen a forduló végéig</label>
+        <label style="margin-top:10px;font-weight:400"><input type="checkbox" id="planmode"> <b>Tervezős fordulók – akciótokenek (teszt)</b> – a karaktertáblán mozgás- és helyszíni tokenek (a karakter oldala szerint, pl. Winnetou béketeremtőként 3+3, háborúban 2+4; ló +1 mozgás). Lépésenként 2 tokent használsz sorrendben, és a következő lépésed 2 tokenjét előre ki kell raknod. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit. (A passzolós mód béke- és bónuszszabályaival.)</label>
         <label style="margin-top:10px;font-weight:400"><input type="checkbox" id="kal"> <b>Kalandok és láncok</b> (külön tesztelendő) – kalandlapok (Az Ezüst-tó kincse, Lord Castlepool lepkéi) és láncolt események (Les az aranyúton → bosszú, Tangua térde → Pida szava)</label>
         <label style="margin-top:10px;font-weight:400"><input type="checkbox" id="sh"> Rejtett figurák mutatása (csak teszthez)</label>
       </div>
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-30 s</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-31 t</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>

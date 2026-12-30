@@ -43,7 +43,7 @@ async function startGame(lob) {
   G = { herbMap: { tisztas: 2, pecos: 2, vadasz: 2, kanyon: 1, nugget: 1 }, herbSupply: 0, players: [], trust: { apacs: 1, kiowa: -2, komancs: 0, helldorf: 0, fort: 1 },
     mil: { apacs: 4, kiowa: 5, komancs: 4, helldorf: 2, fort: 6 }, state: 'tuz', war: [], rail: 0, tokens: [], patrols: [], taught: {}, deck: baseDeck(), discard: [], row: [],
     story: buildStory(order.length, $('kal').checked), round: 0, legend: null, bandits: [], fogoly: null, log: [], verbose: true, cannonSold: false, talk: [],
-    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: true, step: $('stepmode').checked, lastEvent: null };
+    negotiatedNow: false, huntedVadasz: false, fortAttack: false, hajtincsAt: null, storyLog: [], kal: [], showHidden: $('sh').checked, simple: true, step: $('stepmode').checked || $('planmode').checked, plan: $('planmode').checked, lastEvent: null };
   const humans = [me, ...ais.filter((c, i) => hum[i])];
   order.forEach((c, i) => { const p = newPlayer(c, i); if (humans.includes(c)) p.human = true; G.players.push(p); });
   if (!inGame('N')) G.herbMap = {}; // gyógynövény csak Nscho-tschivel (Dave, 2026-12-27)
@@ -260,6 +260,30 @@ async function finishRound() { G.turnIdx = 0; G.roundOn = false; endRound(); ren
   if (G.massacre && G.massacre.r === G.round && !G.massacre.shown) { G.massacre.shown = 1; if (MP) MP.masSeen = G.massacre.r + G.massacre.node; await pushState(); await massacrePopup(); }
   return false; }
 const LA_TYPES = ['stay', 'take', 'blind', 'play', 'spec', 'ab', 'peace', 'unwar', 'duel', 'attack', 'kal', 'bandit'];
+const pairTxt = pr => pr.map(k => `${TOKI[k]} ${TOKN[k]}`).join(' → ');
+async function planPick(p, label) { const P = p.pool, o = [];
+  if (P.mv >= 1 && P.la >= 1) { o.push({ l: '🥾 mozgás → ✋ helyszíni', v: 'mv,la' }); o.push({ l: '✋ helyszíni → 🥾 mozgás', v: 'la,mv' }); }
+  if (P.mv >= 2) o.push({ l: '🥾 mozgás → 🥾 mozgás', v: 'mv,mv' }); if (P.la >= 2) o.push({ l: '✋ helyszíni → ✋ helyszíni', v: 'la,la' });
+  if (P.mv + P.la === 1) o.push({ l: P.mv ? '🥾 mozgás (az utolsó tokened)' : '✋ helyszíni (az utolsó tokened)', v: P.mv ? 'mv' : 'la' });
+  const v = await ask(`Tervezés: ${label}`, `<p>Rakd ki a karaktertábládon a ${label.toLowerCase()} 2 akciótokenjét, sorrendben. Amit egyszer kiraktál, azon már nem változtathatsz.</p><p class="note">Maradék tokenek ebben a fordulóban: 🥾 mozgás <b>${P.mv}</b> · ✋ helyszíni <b>${P.la}</b>${(p.q || []).length ? ` · már kirakva: ${p.q.map(pairTxt).join(' | ')}` : ''}. 1 mozgás = 1 vagy 2 mező.</p>`, o);
+  const pr = v.split(','); pr.forEach(k => P[k]--); p.q.push(pr); }
+async function planHuman(p) { // tervezős mód: 2 token lépésenként, a következő lépés tokenjei előre kirakva (Dave, 2026-12-31)
+  if (!p.q) p.q = []; if (!p.pool) p.pool = planPool(p);
+  if (!p.q.length && p.pool.mv + p.pool.la > 0) await planPick(p, 'Ennek a lépésnek');
+  if (p.q.length < 2 && p.pool.mv + p.pool.la > 0) await planPick(p, 'A következő lépésed');
+  const pr = p.q.shift(); if (!pr) { stepPass(p); return; }
+  H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0, plan: pr };
+  for (let i = 0; i < pr.length && !over; i++) { p.mv = pr[i] === 'mv' ? 1 : 0; p.la = pr[i] === 'la' ? 1 : 0; H.tok = pr[i]; H.tokNext = pr.slice(i + 1);
+    while (!over && p.mv + p.la > 0) { H.acts = p.mv + p.la; render(); const a = await nextAction(); if (a.type === 'quit') return;
+      if (a.type === 'pass') { p.mv = p.la = 0; p.pool = { mv: 0, la: 0 }; p.q = []; stepPass(p); render(); return; }
+      if (a.type === 'end') { log(`${nm(p)} kihagyja: ${TOKN[pr[i]]} akció`); break; }
+      if (a.type === 'move' && p.mv < 1) continue; if (LA_TYPES.includes(a.type) && p.la < 1) continue;
+      const b = H.acts; await doHuman(p, a); const used = b - H.acts;
+      if (used > 0) { H.step++; if (a.type === 'move') p.mv--; else p.la -= used; } else if (used < 0) p.la -= used;
+      await tokenGuesses(p); await railAsks(p); await showNotice(); render(); } }
+  p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
+  while (p.hand.length > 5 && !over) { const i = await ask('Kézlimit: 5 lap', 'Válaszd ki, melyik lapot dobod el.', p.hand.map((c, i) => ({ l: c.n, v: i }))); G.discard.push(p.hand.splice(i, 1)[0]); }
+  H = null; }
 async function humanStep(p) { // egy lépés passzolós módban: 1–2 akció
   if (!p.started) { p.started = 1;
     if (p.skip) { p.skip = 0; log(`${nm(p)} kimarad ebből a fordulóból`, 'bad'); stepPass(p); return; }
@@ -272,6 +296,7 @@ async function humanStep(p) { // egy lépés passzolós módban: 1–2 akció
     H = { acts: 2, used: p.usedR };
     await pendingAsks(); await pickSpecs(p);
     if (p.ch === 'OS') await vasokol(p); }
+  if (G.plan) { await planHuman(p); return; }
   H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0 };
   while (!over) { H.acts = Math.min(2 - H.step, p.mv + p.la); if (H.acts <= 0) break;
     render(); const a = await nextAction(); if (a.type === 'quit') return;
@@ -627,7 +652,7 @@ function render() {
   if (over) h = '<h3>A játék véget ért</h3><button data-x="1" id="again">Új játék</button>';
   else if (!myTurn) h = waitText();
   else {
-    const p = me; h = G.step ? `<h3>A te lépésed – még ${H.acts} akció</h3><p class="note">Ebben a fordulóban maradt: 🥾 mozgás <b>${p.mv}</b> · ✋ helyszíni akció <b>${p.la}</b>. Lépésenként 1–2 akció, aztán a következő játékos jön. 1 mozgással 1 vagy 2 mezőt mehetsz. Bármikor passzolhatsz.</p>` : `<h3>A te köröd – ${H.acts} akció maradt</h3>${p.dest ? `<p class="note">🎯 Titkos úticél: <b>${NAME[p.dest]}</b>${p.destOpen ? ' (kiolvasták – a kör elején újat választhatsz)' : ' – oda kötelező eljutnod'}</p>` : ''}`;
+    const p = me; h = G.plan && H && H.plan ? `<h3>A te lépésed – most: ${TOKI[H.tok]} ${TOKN[H.tok]} akció</h3><p class="note">Kirakott tokenek ebben a lépésben: <b>${pairTxt(H.plan)}</b>${H.tokNext.length ? ` (utána: ${pairTxt(H.tokNext)})` : ''}. A következő lépésedre kirakva: <b>${(p.q || []).map(pairTxt).join(' | ') || '–'}</b>. Maradék a karaktertábládon: 🥾 ${p.pool.mv} · ✋ ${p.pool.la}. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit.</p>` : G.step ? `<h3>A te lépésed – még ${H.acts} akció</h3><p class="note">Ebben a fordulóban maradt: 🥾 mozgás <b>${p.mv}</b> · ✋ helyszíni akció <b>${p.la}</b>. Lépésenként 1–2 akció, aztán a következő játékos jön. 1 mozgással 1 vagy 2 mezőt mehetsz. Bármikor passzolhatsz.</p>` : `<h3>A te köröd – ${H.acts} akció maradt</h3>${p.dest ? `<p class="note">🎯 Titkos úticél: <b>${NAME[p.dest]}</b>${p.destOpen ? ' (kiolvasták – a kör elején újat választhatsz)' : ' – oda kötelező eljutnod'}</p>` : ''}`;
     const R = reach(p);
     h += `<p class="note">Utazás: kattints egy kiemelt mezőre a térképen${p.horse ? ' (lóval 2 mezőt is mehetsz 1 akcióért)' : ''}. Kiowa faluba belépni 1 prém vám (kivéve Tangua). Vadászat (Vadászterület, Pecos-gázló) és bányászat (Kanyon/Ezüst-tó, Nugget-tsil): 1 akció, kocka + fegyver- vagy bányászszint.</p><div class="acts">`;
     if (STAY.includes(p.pos)) h += `<button data-a="stay">${G.legend && G.legend.node === p.pos ? `${G.legend.n}: szembeszállok` : ['vadasz', 'pecos'].includes(p.pos) ? 'Vadászat' : ['nugget', 'kanyon'].includes(p.pos) ? 'Bányászat' : p.pos === 'ranch' ? 'Ranch-munka: +1 arany' : 'Helyben maradok'} (1 akció)</button>`;
@@ -646,7 +671,7 @@ function render() {
     duelTargets(p).forEach(q => { h += `<button data-a="duel" data-v="${q.id}">Párbaj: ${esc(nm(q))} (1 akció; kocka + fegyver, ${p.wl} vs ${q.wl}${hasLegendW(p) || hasLegendW(q) ? `; legendás fegyverrel 2 kocka: ${[hasLegendW(p) ? "te" : "", hasLegendW(q) ? "ő" : ""].filter(Boolean).join(" és ")}` : ""}${G.state === "haboru" ? "; háborúban a győztes +1 GYP" : ""}; a győztes elvesz 1 nyersanyagot – nála most ${q.ar} arany, ${q.pr} prém –, a vesztes sebet kap)</button>`; });
     if (canAttack(p)) h += `<button data-a="attack">Támadás: ${CNAME[p.pos]} (1 akció; kocka + ${p.wl}${p.cannon ? ' + 1 ágyú' : ''} ≥ ${attackTarget(p.pos)}; győzelem: +${ATTACK_GYP(p.pos)} GYP; bizalom −1)</button>`;
     else if (G.state === "haboru" && OWN_COMM[p.ch] === p.pos) h += `<p class="note">${CNAME[p.pos]} a saját közösséged: nem támadhatod meg.</p>`;
-    h += G.step ? `<button data-a="end">Lépés vége</button><button data-a="pass">Passz – pihenek a forduló végéig</button></div>` : `<button data-a="end">Kör vége</button></div>`;
+    h += G.plan ? `<button data-a="end">Ezt a tokent kihagyom</button><button data-a="pass">Passz – a maradék tokeneimet eldobom</button></div>` : G.step ? `<button data-a="end">Lépés vége</button><button data-a="pass">Passz – pihenek a forduló végéig</button></div>` : `<button data-a="end">Kör vége</button></div>`;
     if (G.step && p.la < 1) h = h.replace(/<button( class="main")? data-a="(stay|blind|spec|ab|peace|unwar|kal|bandit|duel|attack)"/g, m => m.replace('<button', '<button disabled title="Elfogyott a helyszíni akciód ebben a fordulóban"'));
     const L = locOpts(p); if (L.length) h += `<h3 style="margin-top:12px">Helyszín: ${NAME[p.pos]} (akció nélkül)</h3><div class="acts">${L.map((x, i) => `<button data-a="loc" data-v="${i}"${x.off ? ' disabled' : ''}>${esc(x.l)}</button>`).join('')}</div>`;
     if (!Object.keys(R).length && !STAY.includes(p.pos)) h += '<p class="note">Innen most nem tudsz továbbmenni (kevés az akció vagy nincs prém a vámhoz).</p>';
