@@ -9,7 +9,7 @@ const POS = { apacs: [150, 140], nugget: [60, 330], pecos: [210, 390], tisztas: 
   helldorf: [650, 200], kanyon: [560, 530], fort: [790, 80], bolt: [800, 300], echo: [935, 190], ranch: [840, 515] };
 const RES = { ar: 'arany', pr: 'prém', el: 'élelem', card: 'lap eldobása' };
 const STATE = { tuz: 'Tűzszünet', beke: 'Béke', haboru: 'Háború' };
-const SIDE = { A: 'A oldal', B: 'B oldal', X: 'egyoldalas' };
+const SIDE = { A: 'A küldetések', B: 'B küldetések', X: 'egy küldetéssor' }; // Dave, 2026-12-30: a karakternek nincs oldala, csak a speciális küldetéseknek (A/B)
 let speed = 450, H = null, waiting = null, over = false, GID = 0;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -346,8 +346,8 @@ async function humanTurn(p) {
 async function pickSpecs(p) { // 3 speciális küldetésből 2 marad – az ember választ
   const pools = (p.pendingPicks || []).slice(); if (p.pendingPick) pools.push(p.pendingPick); if (!pools.length) return; p.pendingPicks = null; p.pendingPick = null;
   for (const pool of pools) {
-    const sideTxt = pool.every(s => s.side === 'B') ? 'B oldal' : pool.some(s => s.side === 'A') ? 'A oldal' : 'egyoldalas';
-    const body = `<p><b>${sideTxt}</b> speciális küldetései. Hármat húztál, kettőt tartasz meg: <b>kattints arra a két kártyára</b>, amelyiket megtartod.${pool.every(s => s.side === 'B') ? ' Ezek akkor lesznek aktívak, amikor a karaktered a B oldalára fordul.' : ''}</p>` +
+    const sideTxt = pool.every(s => s.side === 'B') ? 'B' : pool.some(s => s.side === 'A') ? 'A' : '';
+    const body = `<p>${sideTxt ? `<b>${sideTxt}</b> speciális küldetéseid` : 'Speciális küldetéseid'}. Hármat húztál, kettőt tartasz meg: <b>kattints arra a két kártyára</b>, amelyiket megtartod.${pool.every(s => s.side === 'B') ? ' Ezek akkor lesznek aktívak, amikor megváltozik a béke/háború állapot, és a B küldetéseid élnek.' : ''}</p>` +
       `<div class="cards">${pool.map((s, i) => `<div data-pick="${i}" role="button" tabindex="0">${specCard(s, p, '<span class="slotn pickst">Kattints a kijelöléshez</span>')}</div>`).join('')}</div>`;
     let sel = [];
     while (sel.length !== 2) {
@@ -738,24 +738,24 @@ function card(c, me, top, btn, hl) {
 function equipWhere(c) { const t = c.tag || '';
   return c.n === 'Ezüstpuska' ? 'bármelyik közösség, Kereskedőállomás' : (t[0] === 'w' || t === 'cannon') ? 'bárhol' : t === 'horse' ? 'Ranch, indián falvak, Kereskedőállomás'
     : t[0] === 'm' ? 'bánya (Nugget-tsil, Kanyon), Helldorf (1 arannyal olcsóbb), Kereskedőállomás' : t === 'pipe' ? 'Tisztás, bármely lakott hely' : 'bármely lakott hely'; }
-// karakterkártya A/B oldallal a saját táblán (Dave, 2026-12-21)
+// karakterkártya a saját táblán; az A/B a speciális küldetésekre vonatkozik (Dave, 2026-12-30)
 const SIDE_DESC = {
   W: ['Béke és tűzszünet idején. A béketeremtő Winnetou.', 'Háborúban. Népe védelmezője.'],
   M: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban. A fort katonája.'],
   K: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban.'],
   N: ['Béke és tűzszünet idején. Pipája van.', 'Háborúban.'],
   S: ['Háborúban és tűzszünetben. A rabló, bajkeverő Santer.', 'Békében. A házaló, a vasutas üzletember.'],
-  T: ['Háborúban és tűzszünetben. Uszítani csak ezen az oldalon tud.', 'Békében.'],
+  T: ['Háborúban és tűzszünetben (ilyenkor tud uszítani).', 'Békében.'],
 };
 function charCard(p) { const d = SIDE_DESC[p.ch];
-  const sor = d ? [['A oldal' + (p.side === 'A' ? ' ◀ most' : ''), d[0]], ['B oldal' + (p.side === 'B' ? ' ◀ most' : ''), d[1]]] : [['Oldal', 'Egyoldalas karakter, nem fordul át.']];
-  return kvCard({ cls: 'w' + (p.side === 'B' ? ' b' : ''), fej: 'Karakter', al: CH[p.ch].ind ? 'Indiánok' : p.ch === 'K' ? 'Két világ között' : 'Sápadtarcúak', emb: `<b>${p.side === 'X' ? '–' : p.side}</b><small>oldal</small>`, nev: CH[p.ch].nev,
+  const sor = d ? [['A küldetések' + (p.side === 'A' ? ' ◀ most' : ''), d[0]], ['B küldetések' + (p.side === 'B' ? ' ◀ most' : ''), d[1]]] : [['Küldetések', 'Egy küldetéssor, nem fordul át.']];
+  return kvCard({ cls: 'w' + (p.side === 'B' ? ' b' : ''), fej: 'Karakter', al: CH[p.ch].ind ? 'Indiánok' : p.ch === 'K' ? 'Két világ között' : 'Sápadtarcúak', emb: `<b>${p.side === 'X' ? '–' : p.side}</b><small>küld.</small>`, nev: CH[p.ch].nev,
     sorok: [['Kezdés', NAME[CH[p.ch].start]], ['Mozgás', CH[p.ch].hidden ? 'rejtett (lábnyom)' : 'nyílt'], ...sor,
       ['Játék végén', Object.entries(EB()[p.ch] || {}).map(([k, v]) => `+${v} GYP, ha ${STATE_NEV[k]} van`).join('; ') || '–']],
-    hat: ABILITY_TXT[p.ch] + ' Az oldalad a béke/háború állapottól függ, nem te választod.' });
+    hat: ABILITY_TXT[p.ch] + ' Hogy az A vagy a B speciális küldetéseid élnek, a béke/háború állapot dönti el, nem te választod.' });
 }
 function otherSpecs(p) { const o = p.specs.filter(s => !s.done && s.side !== 'X' && s.side !== p.side); if (!o.length) return '';
-  return `<p class="note" style="margin:10px 0 4px">A másik oldalad küldetései (akkor aktívak, ha átfordulsz):</p><div class="cards">${o.map(s => specCard(s, p, '<span class="slotn">Most pihen</span>', 'kesz')).join('')}</div>`; }
+  return `<p class="note" style="margin:10px 0 4px">A másik küldetéssorod (akkor él, ha megváltozik a béke/háború állapot):</p><div class="cards">${o.map(s => specCard(s, p, '<span class="slotn">Most pihen</span>', 'kesz')).join('')}</div>`; }
 // kvartett-kártya (grafika/kartyak/sablon.html stílusa)
 function kvCard(o) {
   return `<div class="kv ${o.cls || ''}"><div class="kvb"><div class="kvkep"><div class="kvcsik"></div><div class="kvfej">${esc(o.fej)}<small>${esc(o.al || '')}</small></div><div class="kvemb">${o.emb || ''}</div></div>
