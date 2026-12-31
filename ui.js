@@ -629,6 +629,15 @@ function ask(t, body, opts, noFocus) {
     const b = $('mo').querySelector('button'); if (b && !noFocus) b.focus(); else if (document.activeElement) document.activeElement.blur(); });
 }
 function closeModal() { $('modal').classList.remove('on'); }
+{ // a felugró ablak a címénél (vagy a ✥ jelnél) fogva elhúzható; a helyét megjegyzi, de mindig a képernyőn belül tartja
+  const card = $('modal').querySelector('.card'); let d = null; const pos = { x: 0, y: 0 };
+  const clamp = () => { card.style.transform = 'none'; const r = card.getBoundingClientRect(), W = innerWidth, Hh = innerHeight;
+    pos.x = Math.max(-r.left + 4 - 0, Math.min(W - r.right - 4, pos.x)); pos.y = Math.max(-r.top + 4, Math.min(Hh - r.top - 48, pos.y)); card.style.transform = `translate(${pos.x}px,${pos.y}px)`; };
+  card.addEventListener('pointerdown', e => { if (!e.target.closest('#mt,.mgrip')) return; e.preventDefault(); d = { x: e.clientX - pos.x, y: e.clientY - pos.y }; card.setPointerCapture(e.pointerId); });
+  card.addEventListener('pointermove', e => { if (!d) return; pos.x = e.clientX - d.x; pos.y = e.clientY - d.y; card.style.transform = `translate(${pos.x}px,${pos.y}px)`; });
+  const end = () => { if (d) { d = null; clamp(); } }; card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  new MutationObserver(() => { if ($('modal').classList.contains('on')) requestAnimationFrame(clamp); }).observe($('modal'), { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => { if ($('modal').classList.contains('on')) clamp(); }); }
 $('mo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const o = $('modal')._o[+b.dataset.m]; closeModal(); const r = modalRes; modalRes = null; if (r) r(o.v); });
 
 // ---------- automatikus mentés (Dave, 2026-12-20: minden emberi játék mentődjön) ----------
