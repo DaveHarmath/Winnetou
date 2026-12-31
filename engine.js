@@ -690,7 +690,7 @@ const STEP_MV = 2, STEP_LA = 3;
 // A karakter oldala adja a tokeneket [mozgás, helyszíni] (tesztértékek); ló +1 mozgás, tábortűz +1 helyszíni. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit.
 // Dave, 2026-12-31: kezdés 2 mozgás + 2 helyszíni, a karaktertáblán legfeljebb 8 tokenhely; plusz token a játékban szerezhető (ló, tábortűz, később bizalom/küldetés/átfordulás).
 const PLAN_TOK = { W: { A: [2, 2], B: [1, 3] }, OS: { X: [2, 2] }, SH: { X: [2, 2] }, S: { A: [2, 2], B: [1, 3] }, T: { A: [2, 2], B: [1, 3] }, M: { A: [2, 2], B: [2, 2] }, K: { A: [2, 2], B: [2, 2] }, N: { A: [2, 2], B: [2, 2] } };
-const PLAN_MAX = 8, N_WOUND_GYP = 1;
+const PLAN_MAX = 8;
 const TOKN = { mv: 'mozgás', la: 'helyszíni', seb: 'sebesült' }, TOKI = { mv: '🥾', la: '✋', seb: '🩸' };
 // Állandó plusz tokenek (a következő fordulótól): közösségi bizalom +3 (aki eléri; indián közösség 🥾, telepes ✋), minden 3. normál küldetés ✋, az első átfordulás ✋.
 function permTok(p, k, why) { if (!G.plan) return; const e = p.ext || (p.ext = { mv: 0, la: 0 }); const c = PLAN_TOK[p.ch] || {}, t = c[p.side] || c.X || [2, 2]; if (t[0] + t[1] + e.mv + e.la + 1 + (p.horse ? 1 : 0) > PLAN_MAX) return; e[k]++; p.st.permTok = (p.st.permTok || 0) + 1; log(`${nm(p)} új állandó akciótokent kap: ${TOKI[k]} ${TOKN[k]} (${why}) – a következő fordulótól`, 'good'); }
@@ -703,8 +703,7 @@ function planGain(p, k, why) { if (p.wt) { log(`${nm(p)} sebesült: nem kaphat �
 function woundTok(p) { p.wt = (p.wt || 0) + 1;
   if (p.q && p.q.length && p.q[0][0] !== 'seb') { const lost = p.q[0]; p.q[0] = ['seb']; log(`${nm(p)} 🩸 sebtokent kap: a kirakott lépése (${lost.map(k => TOKN[k]).join(' + ')}) kimarad`, 'bad'); }
   else { const lost = []; for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const k = p.pool.la ? 'la' : 'mv'; p.pool[k]--; lost.push(TOKN[k]); } log(`${nm(p)} 🩸 sebtokent kap: egy lépése kimarad${lost.length ? ` (${lost.join(' + ')})` : ''}`, 'bad'); } }
-function woundTokEnd() { const n = inGame('N');
-  G.players.forEach(p => { if (!p.wt) return; if (n && n !== p && n.pos === p.pos) { gyp(n, N_WOUND_GYP * p.wt, 'ápolás'); log(`Nscho-tschi ápolja ${nm(p)}: elveszi a sebtokenjét (+${N_WOUND_GYP * p.wt} GYP)`, 'good'); } else log(`${nm(p)} felépül, eldobja a sebtokenjét`); p.wt = 0; }); }
+function woundTokEnd() { G.players.forEach(p => { if (!p.wt) return; log(`${nm(p)} felépül, eldobja a sebtokenjét`); p.wt = 0; }); } // Nscho-tschi a sima sebeket gyógyítja (+1 GYP), a sebtokent nem (Dave, 2026-12-31)
 function planAI(p) { while ((p.q || (p.q = [])).length < 2 && p.pool.mv + p.pool.la > 0) { const pr = [];
     for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const away = p.goal && p.goal.node !== p.pos; let k = i === 0 ? (away && p.pool.mv ? 'mv' : p.pool.la ? 'la' : 'mv') : (pr[0] === 'mv' ? (p.pool.la ? 'la' : 'mv') : (p.pool.mv && away ? 'mv' : p.pool.la ? 'la' : 'mv')); p.pool[k]--; pr.push(k); }
     p.q.push(pr); } }
