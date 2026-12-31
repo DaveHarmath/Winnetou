@@ -236,7 +236,7 @@ async function loop() {
       if (!ps.passed) { if (MP && !(ps.human ? isMe(ps) : G.driver === CID)) { G.cur = ps; render(); await waitRemote(); continue; }
         G.cur = ps; render();
         if (ps.human) { await humanStep(ps); if (dead()) return; if (MP) G.driver = CID; }
-        else { if (speed) await sleep(speed); if (dead()) return; aiStep(ps); await pendingAsks(); await showNotice(); }
+        else { if (speed) await sleep(speed); await pauseGate(); if (dead()) return; aiStep(ps); await pendingAsks(); await showNotice(); }
         if (dead()) return; render(); }
       if (G.players.every(q => q.passed)) { G.start = G.firstPass == null ? 0 : G.firstPass; if (await finishRound()) return; }
       else G.turnIdx = (G.turnIdx + 1) % G.players.length;
@@ -246,7 +246,7 @@ async function loop() {
     if (G.turnIdx === 0 && !G.roundOn) { G.round++; G.players.forEach(p => { p.gifted = {}; }); log(`${G.round}. forduló`, 'ev'); G.roundOn = true; }
     const p = G.players[G.turnIdx]; G.cur = p; render();
     if (p.human) { await humanTurn(p); if (dead()) return; if (MP) G.driver = CID; }
-    else { if (speed) await sleep(speed); if (dead()) return; takeTurn(p); await pendingAsks(); await showNotice(); }
+    else { if (speed) await sleep(speed); await pauseGate(); if (dead()) return; takeTurn(p); await pendingAsks(); await showNotice(); }
     if (dead()) return; render();
     G.turnIdx++;
     if (G.turnIdx >= G.players.length) { if (await finishRound()) return; }
@@ -264,7 +264,8 @@ const pairTxt = pr => pr.map(k => `${TOKI[k]} ${TOKN[k]}`).join(' → ');
 // Karaktertábla – tokentábla (Dave, 2026-12-31): 4 oszlop (lépés), oszloponként 2 sor (1. és 2. akció). Csak annyi hely nyitott, ahány tokened van a fordulóban; a többi 🔒.
 const tokChip = (k, at) => `<span class="tok tok-${k}"${at || ''}>${TOKI[k]}<small>${k === 'seb' ? 'seb' : TOKN[k]}</small></span>`;
 function boardHTML(p, draft) {
-  const grid = draft ? draft.map((t, j) => ({ t, s: 'draft', j })) : (p.grid || []).map((t, j) => ({ t, s: t[0] === 'seb' ? 'seb' : j < p.gi ? 'done' : (j === p.gi && H && H.plan && G.cur === p) ? 'cur' : 'set' }));
+  const grid = []; if (!draft && H && H.plan && G.cur === p) grid.push({ t: H.plan, s: 'cur' });
+  (p.q || []).forEach(t => grid.push({ t, s: t[0] === 'seb' ? 'seb' : 'set' })); (draft || []).forEach((t, j) => grid.push({ t, s: 'draft', j }));
   while (grid.length < 2) grid.push({ t: [], s: 'empty' });
   const lbl = { done: 'elhasználva', cur: 'most', set: 'kirakva', seb: 'sebesült', draft: 'tervezd!', empty: 'üres' };
   const g = `<div class="tboard">${grid.map((c, ci) => `<div class="tcol tc-${c.s}"><div class="th">${ci + 1}. lépés<br><small>${lbl[c.s]}</small></div>${[0, 1].map(r => { const k = c.s === 'seb' ? (r === 0 ? 'seb' : null) : c.t[r];
@@ -288,7 +289,7 @@ async function planPick(p, label, nCols) { // tokenek behúzása a következő o
   for (let j = 0; j < nCols && left > 0; j++) { const n = Math.min(2, left); draft.push(Array(n).fill(null)); left -= n; }
   let sel = null;
   const full = () => draft.every(c => c.every(Boolean));
-  const body = () => `<p>Válassz ki az akciótornyodból ${draft.flat().length} tokent, és húzd a 2×2-es táblába, abban a sorrendben, ahogy használni akarod (oszlop = lépés, felső sor = a lépés 1. akciója). Ez a két lépésedre szól. Telefonon: koppints egy tokenre, aztán egy üres helyre. Egy behúzott tokent visszavehetsz, amíg meg nem nyomod a „Kirakom” gombot; utána már nem változtathatsz.</p>
+  const body = () => `<p>Válassz ki az akciótornyodból ${draft.flat().length} tokent, és húzd a 2×2-es tábla ${draft.length > 1 ? 'két üres oszlopába' : 'kiürült oszlopába'}, abban a sorrendben, ahogy használni akarod (oszlop = lépés, felső sor = a lépés 1. akciója). Telefonon: koppints egy tokenre, aztán egy üres helyre. Egy behúzott tokent visszavehetsz, amíg meg nem nyomod a „Kirakom” gombot; utána már nem változtathatsz.</p>
     ${(draft.P = P, draft.sel = sel, boardHTML(p, draft))}`;
   const pr = ask(`Tervezés: ${label}`, body(), [{ l: 'Kirakom', v: 'ok' }], true);
   const mb = $('mb'), ok = () => { const b = $('mo').querySelector('button'); if (b) b.disabled = !full(); };
@@ -310,18 +311,22 @@ async function planPick(p, label, nCols) { // tokenek behúzása a következő o
   draft.forEach(c => p.q.push(c)); p.grid = draft.map(c => c); p.gi = 0; p.pool.mv = P.mv; p.pool.la = P.la; }
 async function planHuman(p) { // tervezős mód: 2 token lépésenként, a következő lépés tokenjei előre kirakva (Dave, 2026-12-31)
   if (!p.q) p.q = []; if (!p.pool) p.pool = planPool(p);
-  if (!p.q.length && p.pool.mv + p.pool.la > 0) await planPick(p, 'a következő két lépésed', 2);
+  { const need = 2 - p.q.length; if (need > 0 && p.pool.mv + p.pool.la > 0) await planPick(p, need > 1 ? 'a következő két lépésed' : 'a kiürült oszlop', need); } // a kiürült oszlopot rögtön újratöltöd (Dave, 2026-12-31)
   const pr = p.q.shift(); if (!pr) { stepPass(p); return; }
   if (pr[0] === 'seb') { (p.hist || (p.hist = [])).push(pr); p.gi = (p.gi || 0) + 1; log(`${nm(p)} sebesülten kimarad ebből a lépésből (🩸)`, 'bad'); if (planLeft(p) <= 0) stepPass(p); return; }
   H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0, plan: pr };
   for (let i = 0; i < pr.length && !over; i++) { p.mv = pr[i] === 'mv' ? 1 : 0; p.la = pr[i] === 'la' ? 1 : 0; H.tok = pr[i]; H.tokNext = pr.slice(i + 1); p.usedTok = (p.usedTok || 0) + 1;
-    while (!over && p.mv + p.la > 0) { H.acts = p.mv + p.la; render(); const a = await nextAction(); if (a.type === 'quit') return;
+    let didLa = false; H.offer = false;
+    while (!over) { if (p.mv + p.la <= 0) { if (pr[i] === 'la' && didLa && p.fire && !H.offer) H.offer = true; else break; } // helyszíni akció után még felajánlja a tábortüzet (Dave, 2026-12-31)
+      H.acts = p.mv + p.la; render(); const a = await nextAction(); if (a.type === 'quit') return;
+      if (H.offer && a.type !== 'fire' && a.type !== 'pass') { H.offer = false; break; }
       if (a.type === 'pass') { p.mv = p.la = 0; p.pool = { mv: 0, la: 0 }; p.q = []; stepPass(p); render(); return; }
       if (a.type === 'end') { log(`${nm(p)} kihagyja: ${TOKN[pr[i]]} akció`); break; }
       if (a.type === 'move' && p.mv < 1) continue; if (LA_TYPES.includes(a.type) && p.la < 1) continue;
       const b = H.acts; await doHuman(p, a); const used = b - H.acts;
-      if (used > 0) { H.step++; if (a.type === 'move') p.mv--; else p.la -= used; } else if (used < 0) p.la -= used;
+      if (used > 0) { H.step++; if (a.type === 'move') p.mv--; else { p.la -= used; didLa = true; } } else if (used < 0) { p.la -= used; H.offer = false; }
       await tokenGuesses(p); await railAsks(p); await showNotice(); render(); }
+    H.offer = false;
     if (p.q[0] && p.q[0][0] === 'seb' && H.tokNext.length) break; }
   (p.hist || (p.hist = [])).push(pr); p.gi = (p.gi || 0) + 1; p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
   while (p.hand.length > 5 && !over) { const i = await ask('Kézlimit: 5 lap', 'Válaszd ki, melyik lapot dobod el.', p.hand.map((c, i) => ({ l: c.n, v: i }))); G.discard.push(p.hand.splice(i, 1)[0]); }
@@ -370,10 +375,16 @@ async function railVoteUI() { const V = G.voteNeeded, T = RAIL_VOTE_TXT[V.leg], 
 function applyFinal() { G.over = true;
   G.players.forEach(p => { if (p.legend) gyp(p, 2 * p.legend, 'legendás fegyver'); }); endBonus();
   const r = [...G.players].sort((a, b) => b.gyp - a.gyp); log(`Vége! Győztes: ${nm(r[0])} (${r[0].gyp} GYP), játékidő ${fmtTime(G.playMs || 0)}`, 'big'); }
+// Szünet (Dave, 2026-12-31): megállítja a stoppert és a gépi játékosokat, amíg vissza nem jössz
+let PAUSED = false, pauseW = [];
+const pauseGate = () => PAUSED ? new Promise(r => pauseW.push(r)) : Promise.resolve();
+function setPause(on) { PAUSED = on; const o = $('pausebox'); if (o) o.hidden = !on; const b = $('pausebtn'); if (b) b.textContent = on ? '▶' : '⏸';
+  if (!on) { const w = pauseW; pauseW = []; w.forEach(f => f()); } }
+$('pausebtn').addEventListener('click', () => setPause(!PAUSED)); $('pausego').addEventListener('click', () => setPause(false));
 // Stopper (Dave, 2026-12-28): mióta tart a játék; a mentett állással együtt folytatódik
 const fmtTime = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-setInterval(() => { const c = $('clock'); if (!c) return; const on = typeof G !== 'undefined' && G && G.players && !$('game').hidden; c.hidden = !on; if (!on) return;
-  if (!G.over && !document.hidden) G.playMs = (G.playMs || 0) + 1000; c.textContent = `⏱ ${fmtTime(G.playMs || 0)}`; }, 1000);
+setInterval(() => { const c = $('clock'); if (!c) return; const on = typeof G !== 'undefined' && G && G.players && !$('game').hidden; c.hidden = !on; { const pb = $('pausebtn'); if (pb) pb.hidden = !on; } if (!on) return;
+  if (!G.over && !document.hidden && !PAUSED) G.playMs = (G.playMs || 0) + 1000; c.textContent = `⏱ ${fmtTime(G.playMs || 0)}`; }, 1000);
 function showFinal() { if (MP) { if (MP.finalShown) return; MP.finalShown = true; }
   over = true; const r = [...G.players].sort((a, b) => b.gyp - a.gyp); render(); saveNow();
   const rows = r.map((p, i) => `<tr><td>${i + 1}.</td><td>${esc(nm(p))}</td><td><b>${p.gyp}</b></td><td>${Object.keys(p.st.src).map(s => `${s} ${p.st.src[s]}`).join(', ')}</td></tr>`).join('');
@@ -726,7 +737,8 @@ function render() {
     duelTargets(p).forEach(q => { h += `<button data-a="duel" data-v="${q.id}">Párbaj: ${esc(nm(q))} (1 akció; kocka + fegyver, ${p.wl} vs ${q.wl}${hasLegendW(p) || hasLegendW(q) ? `; legendás fegyverrel 2 kocka: ${[hasLegendW(p) ? "te" : "", hasLegendW(q) ? "ő" : ""].filter(Boolean).join(" és ")}` : ""}${G.state === "haboru" ? "; háborúban a győztes +1 GYP" : ""}; a győztes elvesz 1 nyersanyagot – nála most ${q.ar} arany, ${q.pr} prém –, a vesztes sebet kap)</button>`; });
     if (canAttack(p)) h += `<button data-a="attack">Támadás: ${CNAME[p.pos]} (1 akció; kocka + ${p.wl}${p.cannon ? ' + 1 ágyú' : ''} ≥ ${attackTarget(p.pos)}; győzelem: +${ATTACK_GYP(p.pos)} GYP; bizalom −1)</button>`;
     else if (G.state === "haboru" && OWN_COMM[p.ch] === p.pos) h += `<p class="note">${CNAME[p.pos]} a saját közösséged: nem támadhatod meg.</p>`;
-    h += G.plan ? `<button data-a="end">Ezt a tokent kihagyom</button><button data-a="pass">Passz – a maradék tokeneimet eldobom</button></div>` : G.step ? `<button data-a="end">Lépés vége</button><button data-a="pass">Passz – pihenek a forduló végéig</button></div>` : `<button data-a="end">Kör vége</button></div>`;
+    if (G.plan && H.offer) h = `<h3>Tábortűz?</h3>${boardHTML(p)}<p class="note">Elhasználtad a helyszíni tokenedet. Ha akarod, a tábortűzzel még egyszer végrehajthatsz egy helyszíni akciót (fordulónként 1×).</p><div class="acts"><button class="main" data-a="fire">🔥 Tábortűz: még egy helyszíni akció</button><button data-a="end">Tovább tábortűz nélkül</button></div>`;
+    else h += G.plan ? `<button data-a="end">Ezt a tokent kihagyom</button><button data-a="pass">Passz – a maradék tokeneimet eldobom</button></div>` : G.step ? `<button data-a="end">Lépés vége</button><button data-a="pass">Passz – pihenek a forduló végéig</button></div>` : `<button data-a="end">Kör vége</button></div>`;
     if (G.step && p.la < 1) h = h.replace(/<button( class="main")? data-a="(stay|blind|spec|ab|peace|unwar|kal|bandit|duel|attack)"/g, m => m.replace('<button', '<button disabled title="Elfogyott a helyszíni akciód ebben a fordulóban"'));
     const L = locOpts(p); if (L.length) h += `<h3 style="margin-top:12px">Helyszín: ${NAME[p.pos]} (akció nélkül)</h3><div class="acts">${L.map((x, i) => `<button data-a="loc" data-v="${i}"${x.off ? ' disabled' : ''}>${esc(x.l)}</button>`).join('')}</div>`;
     if (!Object.keys(R).length && !STAY.includes(p.pos)) h += '<p class="note">Innen most nem tudsz továbbmenni (kevés az akció vagy nincs prém a vámhoz).</p>';

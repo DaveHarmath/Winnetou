@@ -235,7 +235,7 @@ body.ontable{overflow:hidden}body.ontable header .chips{display:none}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 section{margin-top:12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
-#modal.on{display:flex}
+#modal.on{display:flex}#pausebox[hidden]{display:none!important}
 /* Mozgatható felugró ablak (Dave, 2026-12-31): a háttér átengedi az egeret/ujjat, így a tábla mögötte görgethető, nagyítható */
 #modal{background:rgba(0,0,0,.12);pointer-events:none}#modal .card{pointer-events:auto;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 #modal .card{cursor:move}#modal .card button,#modal .card .kv,#modal .card [data-chip],#modal .card [data-ds]{cursor:pointer}
@@ -261,7 +261,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
 <body>
 <header>
   <h1>Winnetou – tesztjáték</h1>
-  <span id="clock" title="Játékidő (csak amíg a játék nyitva van; a mentéssel együtt folytatódik)" hidden style="margin-left:auto;margin-right:12px;padding:5px 12px;border-radius:8px;background:#2a1d12;color:#f5c66b;font:700 18px/1.2 ui-monospace,Menlo,monospace;border:1px solid #c9a46a;white-space:nowrap">⏱ 0:00:00</span>
+  <button type="button" id="pausebtn" title="Szünet: megállítja a stoppert és a gépi játékosokat" style="margin-left:auto;margin-right:6px;padding:4px 10px;border-radius:8px;border:1px solid #c9a46a;background:#2a1d12;color:#f5c66b;font:700 18px/1.2 sans-serif;cursor:pointer">⏸</button><span id="clock" title="Játékidő (csak amíg a játék nyitva van; a mentéssel együtt folytatódik)" hidden style="margin-right:12px;padding:5px 12px;border-radius:8px;background:#2a1d12;color:#f5c66b;font:700 18px/1.2 ui-monospace,Menlo,monospace;border:1px solid #c9a46a;white-space:nowrap">⏱ 0:00:00</span>
   <button type="button" id="rbopen" style="cursor:pointer;font:inherit;margin-left:0;margin-right:10px;padding:6px 12px;border-radius:8px;background:#fbf5e9;color:#7a3416;font-weight:700;text-decoration:none;border:1px solid #fff;white-space:nowrap">📖 Szabálykönyv</button>
   <div class="chips" id="chips"></div>
 </header>
@@ -298,7 +298,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-31 zb</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-31 zc</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
@@ -343,6 +343,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   </div>
 </div>
 
+<div id="pausebox" hidden style="position:fixed;inset:0;z-index:50;background:rgba(20,12,6,.8);display:flex;align-items:center;justify-content:center"><div style="background:#fbf4e6;color:#2a1d10;border-radius:14px;padding:24px 30px;text-align:center;max-width:90vw"><div style="font-size:42px">⏸</div><h2 style="margin:6px 0">Szünet</h2><p>A stopper és a gépi játékosok állnak.</p><button type="button" id="pausego" style="font:inherit;font-weight:700;padding:10px 22px;border-radius:10px;border:0;background:#8a2a12;color:#fff;cursor:pointer">▶ Folytatás</button></div></div>
 <div id="modal"><div class="card" role="dialog" aria-modal="false"><div class="mbar" title="Fogd meg itt, és húzd el az ablakot"><span>✥ fogd meg és húzd</span></div><h2 id="mt"></h2><div id="mb"></div><div class="opts" id="mo"></div></div></div>
 
 <div id="rbmodal" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(20,12,6,.72);padding:2vh 2vw">
@@ -358,10 +359,10 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   document.getElementById('rbopen').addEventListener('click', () => { if (!f.src) f.src = 'szabalykonyv.html'; m.hidden = false; });
   document.getElementById('rbclose').addEventListener('click', () => { m.hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; }); }</script>
-<script src="engine.js?v=zb"></script>
-<script src="szovegek.js?v=zb"></script>
-<script src="p2p.js?v=zb"></script>
-<script src="ui.js?v=zb"></script>
+<script src="engine.js?v=zc"></script>
+<script src="szovegek.js?v=zc"></script>
+<script src="p2p.js?v=zc"></script>
+<script src="ui.js?v=zc"></script>
 <script>if (!(window.claude && window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

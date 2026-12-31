@@ -543,10 +543,10 @@ function bear(p) { const L = G.legend; if (!L) return false; const D = pdie(p), 
     if (L.n === 'Öreg Efraim') { p.pr += 3; gyp(p, 3, 'Öreg Efraim'); trust('helldorf', 1, p); log(`${nm(p)}: +3 GYP, +3 prém, Helldorf +1 az Öreg Efraimért`, 'good'); }
     else if (L.n === 'Fekete párduc') { trust('helldorf', 1, p); log('A párduc nem fenyegeti tovább a telepeseket: Helldorf +1', 'good'); }
     else if (L.n === 'Sziklasas') { trust('apacs', 1, p); log('Sastoll: Apacsok +1', 'good'); }
-    else if (L.n === 'Vén bölénybika') { p.pr += 3; log(`${nm(p)}: +3 prém a vén bölénybikáért`, 'good'); }
+    else if (L.n === 'Vén bölénybika') { p.pr += 3; gyp(p, 2, 'Vén bölénybika'); log(`${nm(p)}: +3 prém és +2 GYP a vén bölénybikáért`, 'good'); }
     else if (L.n === 'Fehér bölény') { INDIAN.forEach(c => trust(c, -1, p)); log('A fehér bölény szent állat: minden indián közösség bizalma −1', 'bad'); }
     log(hasSpec(p, 'Trofea') ? `${nm(p)} trófeát szerez (${p.trophies}/3 a Trófeafal küldetéshez)` : `${nm(p)} trófeát szerez`, 'good'); }
-  else if (r === 1) wound(p, L.n);
+  else if (r === 1) { if (L.n === 'Vén bölénybika' && p.horse) { p.horse = false; log(`A vén bölénybika felökleli ${nm(p)} lovát – a ló elpusztult`, 'bad'); } else wound(p, L.n); } // Dave, 2026-12-30: a bölénybika a lovat ökleli fel
   return ok; }
 const MINE = { por: { n: 'Aranypor', t: 3, ar: 1 }, rog: { n: 'Aranyrög', t: 5, ar: 2 }, er: { n: 'Telér', t: 7, ar: 3, risk: true } }; // Dave, 2026-12-21: kockás bányászat
 function mine(p, node, k) { const P = MINE[k], r = d6(), ml = p.ml || 1, ok = r + ml >= P.t, bonus = node === 'nugget' ? 1 : 0;
