@@ -261,18 +261,51 @@ async function finishRound() { G.turnIdx = 0; G.roundOn = false; endRound(); ren
   return false; }
 const LA_TYPES = ['stay', 'take', 'blind', 'play', 'spec', 'ab', 'peace', 'unwar', 'duel', 'attack', 'kal', 'bandit'];
 const pairTxt = pr => pr.map(k => `${TOKI[k]} ${TOKN[k]}`).join(' → ');
-async function planPick(p, label) { const P = p.pool, o = [];
-  if (P.mv >= 1 && P.la >= 1) { o.push({ l: '🥾 mozgás → ✋ helyszíni', v: 'mv,la' }); o.push({ l: '✋ helyszíni → 🥾 mozgás', v: 'la,mv' }); }
-  if (P.mv >= 2) o.push({ l: '🥾 mozgás → 🥾 mozgás', v: 'mv,mv' }); if (P.la >= 2) o.push({ l: '✋ helyszíni → ✋ helyszíni', v: 'la,la' });
-  if (P.mv + P.la === 1) o.push({ l: P.mv ? '🥾 mozgás (az utolsó tokened)' : '✋ helyszíni (az utolsó tokened)', v: P.mv ? 'mv' : 'la' });
-  const v = await ask(`Tervezés: ${label}`, `<p>Rakd ki a karaktertábládon a ${label.toLowerCase()} 2 akciótokenjét, sorrendben. Amit egyszer kiraktál, azon már nem változtathatsz.</p><p class="note">Maradék tokenek ebben a fordulóban: 🥾 mozgás <b>${P.mv}</b> · ✋ helyszíni <b>${P.la}</b>${(p.q || []).length ? ` · már kirakva: ${p.q.map(pairTxt).join(' | ')}` : ''}. 1 mozgás = 1 vagy 2 mező.</p>`, o);
-  const pr = v.split(','); pr.forEach(k => P[k]--); p.q.push(pr); }
+// Karaktertábla – tokentábla (Dave, 2026-12-31): 4 oszlop (lépés), oszloponként 2 sor (1. és 2. akció). Csak annyi hely nyitott, ahány tokened van a fordulóban; a többi 🔒.
+const tokChip = (k, at) => `<span class="tok tok-${k}"${at || ''}>${TOKI[k]}<small>${k === 'seb' ? 'seb' : TOKN[k]}</small></span>`;
+function boardHTML(p, draft) { const cols = [];
+  (p.hist || []).forEach(t => cols.push({ t, s: 'done' }));
+  if (H && H.plan && G.cur === p) cols.push({ t: H.plan, s: 'cur', i: H.plan.length - H.tokNext.length - 1 });
+  (p.q || []).forEach(t => cols.push({ t, s: t[0] === 'seb' ? 'seb' : 'set' }));
+  (draft || []).forEach((t, j) => cols.push({ t, s: 'draft', j }));
+  while (cols.length < PLAN_MAX / 2) cols.push({ t: [], s: 'empty' });
+  let slot = 0; const cap = p.cap || 0;
+  const lbl = { done: 'elhasználva', cur: 'most', set: 'kirakva', seb: 'sebesült', draft: 'tervezd!', empty: '' };
+  return `<div class="tboard">${cols.slice(0, PLAN_MAX / 2).map((c, ci) => `<div class="tcol tc-${c.s}"><div class="th">${ci + 1}. lépés<br><small>${lbl[c.s]}</small></div>${[0, 1].map(r => { const s = slot++, k = c.s === 'seb' ? (r === 0 ? 'seb' : null) : c.t[r];
+    const locked = s >= cap && !k && c.s !== 'draft';
+    if (c.s === 'draft' && r < c.t.length) return `<div class="tslot ts-drop${k ? ' full' : ''}" data-ds="${c.j},${r}">${k ? tokChip(k, ` data-from="${c.j},${r}"`) : '<i>ide húzd</i>'}</div>`;
+    if (c.s === 'draft') return `<div class="tslot ts-lock">–</div>`;
+    return `<div class="tslot${locked ? ' ts-lock' : ''}${c.s === 'cur' && r === c.i ? ' ts-now' : ''}">${k ? tokChip(k) : locked ? '🔒' : ''}</div>`; }).join('')}</div>`).join('')}</div>`; }
+async function planPick(p, label, nCols) { // tokenek behúzása a következő oszlop(ok)ba; egérrel és ujjal is (pointer-események), koppintással is
+  const P = { mv: p.pool.mv, la: p.pool.la }, draft = []; let left = P.mv + P.la;
+  for (let j = 0; j < nCols && left > 0; j++) { const n = Math.min(2, left); draft.push(Array(n).fill(null)); left -= n; }
+  let sel = null;
+  const full = () => draft.every(c => c.every(Boolean));
+  const body = () => `<p>Húzd a tokeneket a karaktertáblád ${draft.length > 1 ? 'kijelölt oszlopaiba' : 'kijelölt oszlopába'}, abban a sorrendben, ahogy használni akarod (felső sor = a lépés 1. akciója). Telefonon: koppints egy tokenre, aztán egy üres helyre. Egy behúzott tokent visszavehetsz, amíg meg nem nyomod a „Kirakom” gombot; utána már nem változtathatsz.</p>
+    ${boardHTML(p, draft)}<div class="tsupply"><b>Karaktertáblád tartaléka:</b> ${['mv', 'la'].map(k => Array.from({ length: P[k] }, () => tokChip(k, ` data-chip="${k}"${sel === k ? ' style="outline:3px solid #d08a2a"' : ''}`)).join('')).join('') || '<i>elfogyott</i>'}</div>`;
+  const pr = ask(`Tervezés: ${label}`, body(), [{ l: 'Kirakom', v: 'ok' }], true);
+  const mb = $('mb'), ok = () => { const b = $('mo').querySelector('button'); if (b) b.disabled = !full(); };
+  const redraw = () => { mb.innerHTML = body(); ok(); };
+  const place = (k, at) => { const [j, r] = at.split(',').map(Number); const old = draft[j][r]; if (old) P[old]++; draft[j][r] = k; P[k]--; sel = null; redraw(); };
+  const unplace = at => { const [j, r] = at.split(',').map(Number); const k = draft[j][r]; if (k) { P[k]++; draft[j][r] = null; } redraw(); };
+  let drag = null;
+  const down = e => { const t = e.target.closest('[data-chip],[data-from]'); if (!t) return; e.preventDefault(); const g = t.cloneNode(true); g.classList.add('tghost'); document.body.appendChild(g);
+    drag = { k: t.dataset.chip || null, from: t.dataset.from || null, g, x: e.clientX, y: e.clientY, moved: false }; if (drag.from) { const [j, r] = drag.from.split(',').map(Number); drag.k = draft[j][r]; } mv(e); };
+  const mv = e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true; drag.g.style.left = e.clientX - 28 + 'px'; drag.g.style.top = e.clientY - 28 + 'px'; drag.g.style.display = drag.moved ? '' : 'none'; };
+  const up = e => { if (!drag) return; const d = drag; drag = null; d.g.remove();
+    const el = document.elementFromPoint(e.clientX, e.clientY), tgt = el && el.closest('[data-ds]');
+    if (!d.moved) { if (d.from) unplace(d.from); else if (d.k) { sel = sel === d.k ? null : d.k; redraw(); } return; }
+    if (tgt && mb.contains(tgt)) { if (d.from) { const [j, r] = d.from.split(',').map(Number); draft[j][r] = null; P[d.k]++; } place(d.k, tgt.dataset.ds); } else if (d.from) unplace(d.from); };
+  const tap = e => { const t = e.target.closest('[data-ds]'); if (t && sel && !t.querySelector('[data-from]') && P[sel] > 0) place(sel, t.dataset.ds); };
+  mb.addEventListener('pointerdown', down); window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); mb.addEventListener('click', tap);
+  ok(); await pr;
+  mb.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); mb.removeEventListener('click', tap);
+  draft.forEach(c => p.q.push(c)); p.pool.mv = P.mv; p.pool.la = P.la; }
 async function planHuman(p) { // tervezős mód: 2 token lépésenként, a következő lépés tokenjei előre kirakva (Dave, 2026-12-31)
   if (!p.q) p.q = []; if (!p.pool) p.pool = planPool(p);
-  if (!p.q.length && p.pool.mv + p.pool.la > 0) await planPick(p, 'Ennek a lépésnek');
-  if (p.q.length < 2 && p.pool.mv + p.pool.la > 0) await planPick(p, 'A következő lépésed');
+  { const need = 2 - p.q.length; if (need > 0 && p.pool.mv + p.pool.la > 0) await planPick(p, need > 1 ? 'ez és a következő lépésed' : 'a következő lépésed', need); }
   const pr = p.q.shift(); if (!pr) { stepPass(p); return; }
-  if (pr[0] === 'seb') { log(`${nm(p)} sebesülten kimarad ebből a lépésből (🩸)`, 'bad'); if (planLeft(p) <= 0) stepPass(p); return; }
+  if (pr[0] === 'seb') { (p.hist || (p.hist = [])).push(pr); log(`${nm(p)} sebesülten kimarad ebből a lépésből (🩸)`, 'bad'); if (planLeft(p) <= 0) stepPass(p); return; }
   H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0, plan: pr };
   for (let i = 0; i < pr.length && !over; i++) { p.mv = pr[i] === 'mv' ? 1 : 0; p.la = pr[i] === 'la' ? 1 : 0; H.tok = pr[i]; H.tokNext = pr.slice(i + 1); p.usedTok = (p.usedTok || 0) + 1;
     while (!over && p.mv + p.la > 0) { H.acts = p.mv + p.la; render(); const a = await nextAction(); if (a.type === 'quit') return;
@@ -283,7 +316,7 @@ async function planHuman(p) { // tervezős mód: 2 token lépésenként, a köve
       if (used > 0) { H.step++; if (a.type === 'move') p.mv--; else p.la -= used; } else if (used < 0) p.la -= used;
       await tokenGuesses(p); await railAsks(p); await showNotice(); render(); }
     if (p.q[0] && p.q[0][0] === 'seb' && H.tokNext.length) break; }
-  p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
+  (p.hist || (p.hist = [])).push(pr); p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
   while (p.hand.length > 5 && !over) { const i = await ask('Kézlimit: 5 lap', 'Válaszd ki, melyik lapot dobod el.', p.hand.map((c, i) => ({ l: c.n, v: i }))); G.discard.push(p.hand.splice(i, 1)[0]); }
   H = null; }
 async function humanStep(p) { // egy lépés passzolós módban: 1–2 akció
@@ -654,7 +687,7 @@ function render() {
   if (over) h = '<h3>A játék véget ért</h3><button data-x="1" id="again">Új játék</button>';
   else if (!myTurn) h = waitText();
   else {
-    const p = me; h = G.plan && H && H.plan ? `<h3>A te lépésed – most: ${TOKI[H.tok]} ${TOKN[H.tok]} akció</h3><p class="note">Kirakott tokenek ebben a lépésben: <b>${pairTxt(H.plan)}</b>${H.tokNext.length ? ` (utána: ${pairTxt(H.tokNext)})` : ''}. A következő lépésedre kirakva: <b>${(p.q || []).map(pairTxt).join(' | ') || '–'}</b>. Maradék a karaktertábládon: 🥾 ${p.pool.mv} · ✋ ${p.pool.la}${p.wt ? ` · 🩸 sebtoken ${p.wt} (kidőltél: a forduló végéig foglal helyet; addig nem kaphatsz új tokent)` : ''} · tokenhely: ${planHas(p)}/${PLAN_MAX}${p.ext && p.ext.mv + p.ext.la ? ` · szerzett állandó tokenek: 🥾 +${p.ext.mv} ✋ +${p.ext.la}` : ''}. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit.</p>` : G.step ? `<h3>A te lépésed – még ${H.acts} akció</h3><p class="note">Ebben a fordulóban maradt: 🥾 mozgás <b>${p.mv}</b> · ✋ helyszíni akció <b>${p.la}</b>. Lépésenként 1–2 akció, aztán a következő játékos jön. 1 mozgással 1 vagy 2 mezőt mehetsz. Bármikor passzolhatsz.</p>` : `<h3>A te köröd – ${H.acts} akció maradt</h3>${p.dest ? `<p class="note">🎯 Titkos úticél: <b>${NAME[p.dest]}</b>${p.destOpen ? ' (kiolvasták – a kör elején újat választhatsz)' : ' – oda kötelező eljutnod'}</p>` : ''}`;
+    const p = me; h = G.plan && H && H.plan ? `<h3>A te lépésed – most: ${TOKI[H.tok]} ${TOKN[H.tok]} akció</h3>${boardHTML(p)}<p class="note">Kirakott tokenek ebben a lépésben: <b>${pairTxt(H.plan)}</b>${H.tokNext.length ? ` (utána: ${pairTxt(H.tokNext)})` : ''}. A következő lépésedre kirakva: <b>${(p.q || []).map(pairTxt).join(' | ') || '–'}</b>. Maradék a karaktertábládon: 🥾 ${p.pool.mv} · ✋ ${p.pool.la}${p.wt ? ` · 🩸 sebtoken ${p.wt} (kidőltél: a forduló végéig foglal helyet; addig nem kaphatsz új tokent)` : ''} · tokenhely: ${planHas(p)}/${PLAN_MAX}${p.ext && p.ext.mv + p.ext.la ? ` · szerzett állandó tokenek: 🥾 +${p.ext.mv} ✋ +${p.ext.la}` : ''}. A forduló akkor ér véget, ha mindenki elhasználta a tokenjeit.</p>` : G.step ? `<h3>A te lépésed – még ${H.acts} akció</h3><p class="note">Ebben a fordulóban maradt: 🥾 mozgás <b>${p.mv}</b> · ✋ helyszíni akció <b>${p.la}</b>. Lépésenként 1–2 akció, aztán a következő játékos jön. 1 mozgással 1 vagy 2 mezőt mehetsz. Bármikor passzolhatsz.</p>` : `<h3>A te köröd – ${H.acts} akció maradt</h3>${p.dest ? `<p class="note">🎯 Titkos úticél: <b>${NAME[p.dest]}</b>${p.destOpen ? ' (kiolvasták – a kör elején újat választhatsz)' : ' – oda kötelező eljutnod'}</p>` : ''}`;
     const R = reach(p);
     h += `<p class="note">Utazás: kattints egy kiemelt mezőre a térképen${p.horse ? ' (lóval 2 mezőt is mehetsz 1 akcióért)' : ''}. Kiowa faluba belépni 1 prém vám (kivéve Tangua). Vadászat (Vadászterület, Pecos-gázló) és bányászat (Kanyon/Ezüst-tó, Nugget-tsil): 1 akció, kocka + fegyver- vagy bányászszint.</p><div class="acts">`;
     if (STAY.includes(p.pos)) h += `<button data-a="stay">${G.legend && G.legend.node === p.pos ? `${G.legend.n}: szembeszállok` : ['vadasz', 'pecos'].includes(p.pos) ? 'Vadászat' : ['nugget', 'kanyon'].includes(p.pos) ? 'Bányászat' : p.pos === 'ranch' ? 'Ranch-munka: +1 arany' : 'Helyben maradok'} (1 akció)</button>`;

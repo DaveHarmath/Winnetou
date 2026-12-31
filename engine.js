@@ -702,12 +702,12 @@ function planGain(p, k, why) { if (p.wt) { log(`${nm(p)} sebesült: nem kaphat �
 // Sebtoken (Dave, 2026-12-31): kidőléskor (3. seb) a következő kirakott lépés helyére kerül (azt a lépést kihagyod), a forduló végéig foglalja a helyet, és amíg nálad van, nem kaphatsz új akciótokent.
 function woundTok(p) { p.wt = (p.wt || 0) + 1;
   if (p.q && p.q.length && p.q[0][0] !== 'seb') { const lost = p.q[0]; p.q[0] = ['seb']; log(`${nm(p)} 🩸 sebtokent kap: a kirakott lépése (${lost.map(k => TOKN[k]).join(' + ')}) kimarad`, 'bad'); }
-  else { const lost = []; for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const k = p.pool.la ? 'la' : 'mv'; p.pool[k]--; lost.push(TOKN[k]); } log(`${nm(p)} 🩸 sebtokent kap: egy lépése kimarad${lost.length ? ` (${lost.join(' + ')})` : ''}`, 'bad'); } }
+  else { const lost = []; for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const k = p.pool.la ? 'la' : 'mv'; p.pool[k]--; lost.push(TOKN[k]); } log(`${nm(p)} 🩸 sebtokent kap: egy lépése kimarad${lost.length ? ` (${lost.join(' + ')})` : ''}`, 'bad'); if (p.human && p.q) p.q.push(['seb']); } }
 function woundTokEnd() { G.players.forEach(p => { if (!p.wt) return; log(`${nm(p)} felépül, eldobja a sebtokenjét`); p.wt = 0; }); } // Nscho-tschi a sima sebeket gyógyítja (+1 GYP), a sebtokent nem (Dave, 2026-12-31)
 function planAI(p) { while ((p.q || (p.q = [])).length < 2 && p.pool.mv + p.pool.la > 0) { const pr = [];
     for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const away = p.goal && p.goal.node !== p.pos; let k = i === 0 ? (away && p.pool.mv ? 'mv' : p.pool.la ? 'la' : 'mv') : (pr[0] === 'mv' ? (p.pool.la ? 'la' : 'mv') : (p.pool.mv && away ? 'mv' : p.pool.la ? 'la' : 'mv')); p.pool[k]--; pr.push(k); }
     p.q.push(pr); } }
-function stepRoundStart() { if (G.plan) woundTokEnd(); G.players.forEach(p => { p.usedTok = 0; if (G.plan) p.fire = true; if (G.plan) { p.pool = planPool(p); p.q = []; p.mv = 0; p.la = 0; } else { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); } p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
+function stepRoundStart() { if (G.plan) woundTokEnd(); G.players.forEach(p => { p.usedTok = 0; if (G.plan) p.fire = true; if (G.plan) { p.pool = planPool(p); p.q = []; p.hist = []; p.cap = p.pool.mv + p.pool.la; p.mv = 0; p.la = 0; } else { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); } p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
 function stepPass(p) { if (p.passed) return; p.passed = true; if (G.firstPass == null) G.firstPass = p.id; log(`${nm(p)} passzol (pihen a forduló végéig)`); }
 function turnStart(p) {
   if (p.skip) { p.skip = 0; return false; }
