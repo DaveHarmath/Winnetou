@@ -260,7 +260,7 @@ const SPECS = {
 };
 function hasSpec(p, id) { return p.specs.some(s => s.id === id && !s.done && (s.side === 'X' || s.side === p.side)); }
 function complete(p, id) {
-  const s = p.specs.find(s => s.id === id); s.done = true; gyp(p, s.g, 'speciális'); p.st.specDone.push(s.id); s.def.eff(p); log(`${nm(p)} teljesíti: ${s.def.nev} (+${s.g})`);
+  const s = p.specs.find(s => s.id === id); s.done = true; gyp(p, s.g, 'speciális'); p.st.specDone.push(s.id); s.def.eff(p); permTok(p, 'jo', `speciális küldetés: ${s.def.nev}`); // Dave, 2026-12-31: speciális küldetésért 1 joker log(`${nm(p)} teljesíti: ${s.def.nev} (+${s.g})`);
   const sam = inGame('SH'); if (sam && sam !== p && sam.pos === p.pos) { gyp(sam, 1, 'mentor'); sam.st.mentor++; }
 }
 function payAny(p, n) { for (let i = 0; i < n; i++) { if (p.pr > 0) p.pr--; else if (p.ar > 0) p.ar--; } }
@@ -460,7 +460,7 @@ function tryComplete(p) {
 function tryMission(p) {
   for (let i = 0; i < p.hand.length; i++) { const c = p.hand[i];
     if (c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)) { pay(p, c.cost); p.hand.splice(i, 1);
-      if (c.cost.card) G.discard.push(p.hand.splice(worstCardIdx(p), 1)[0]); gyp(p, c.gyp, 'normál'); c.eff(p); p.st.missions++; if (p.st.missions % 3 === 0) permTok(p, 'la', `${p.st.missions}. küldetés`); log(`${nm(p)} teljesíti: ${c.n} (+${c.gyp})`, 'good'); { const sam = inGame('SH'); if (sam && sam !== p && sam.pos === p.pos) { gyp(sam, 1, 'mentor'); sam.st.mentor++; } } G.discard.push(c); return true; }
+      if (c.cost.card) G.discard.push(p.hand.splice(worstCardIdx(p), 1)[0]); gyp(p, c.gyp, 'normál'); c.eff(p); p.st.missions++; log(`${nm(p)} teljesíti: ${c.n} (+${c.gyp})`, 'good'); { const sam = inGame('SH'); if (sam && sam !== p && sam.pos === p.pos) { gyp(sam, 1, 'mentor'); sam.st.mentor++; } } G.discard.push(c); return true; }
     if (c.k === 'e' && equipPlace(c, p.pos) && equipUseful(p, c) && canPay(p, costFor(p, c))) { pay(p, costFor(p, c)); p.hand.splice(i, 1); c.eff(p); p.st.equip++; if (c.tag === 'w3') p.st.legendW++; log(`${nm(p)} felszerelést vesz fel: ${c.n}`); return true; }
   }
   return false;
@@ -691,26 +691,27 @@ const STEP_MV = 2, STEP_LA = 3;
 // Dave, 2026-12-31: kezdés 2 mozgás + 2 helyszíni, a karaktertáblán legfeljebb 8 tokenhely; plusz token a játékban szerezhető (ló, tábortűz, később bizalom/küldetés/átfordulás).
 const PLAN_TOK = { W: { A: [2, 2], B: [1, 3] }, OS: { X: [2, 2] }, SH: { X: [2, 2] }, S: { A: [2, 2], B: [1, 3] }, T: { A: [2, 2], B: [1, 3] }, M: { A: [2, 2], B: [2, 2] }, K: { A: [2, 2], B: [2, 2] }, N: { A: [2, 2], B: [2, 2] } };
 const PLAN_MAX = 8;
-const TOKN = { mv: 'mozgás', la: 'helyszíni', seb: 'sebesült' }, TOKI = { mv: '🥾', la: '✋', seb: '🩸' };
+const TOKN = { mv: 'mozgás', la: 'helyszíni', jo: 'joker', seb: 'sebesült' }, TOKI = { mv: '🥾', la: '✋', jo: '🃏', seb: '🩸' };
+const ptot = P => P ? P.mv + P.la + (P.jo || 0) : 0; // 🃏 joker: használatkor döntöd el, mozgás vagy helyszíni akció (Dave, 2026-12-31)
 // Állandó plusz tokenek (a következő fordulótól): közösségi bizalom +3 (aki eléri; indián közösség 🥾, telepes ✋), minden 3. normál küldetés ✋, az első átfordulás ✋.
-function permTok(p, k, why) { if (!G.plan) return; const e = p.ext || (p.ext = { mv: 0, la: 0 }); e[k]++; p.st.permTok = (p.st.permTok || 0) + 1; log(`${nm(p)} új állandó akciótokent kap: ${TOKI[k]} ${TOKN[k]} (${why}) – az akcióraktárba, a forduló végén beépíthető a toronyba`, 'good'); }
+function permTok(p, k, why) { if (!G.plan) return; const e = p.ext || (p.ext = { mv: 0, la: 0, jo: 0 }); e[k] = (e[k] || 0) + 1; p.st.permTok = (p.st.permTok || 0) + 1; log(`${nm(p)} új állandó akciótokent kap: ${TOKI[k]} ${TOKN[k]} (${why}) – az akcióraktárba, a forduló végén beépíthető a toronyba`, 'good'); }
 // Tábortűz a tervezős játékban (Dave, 2026-12-31): nem akciótoken – fordulónként 1×, az éppen soron lévő ✋ helyszíni tokened akcióját kétszer hajthatod végre.
 // Akciótorony és akcióraktár (Dave, 2026-12-31): minden token a játékosé (raktár, korlátlan); a forduló végén, az eseménylap UTÁN mindenki legfeljebb 8 tokenből tornyot épít – ez a következő forduló készlete. A többi a raktárban vár.
-function planOwn(p) { const c = PLAN_TOK[p.ch] || {}, t = c[p.side] || c.X || [2, 2], e = p.ext || { mv: 0, la: 0 }; return { mv: t[0] + e.mv + (p.horse ? 1 : 0), la: t[1] + e.la }; }
-function towerAI(o) { let mv = Math.min(o.mv, 4), la = Math.min(o.la, PLAN_MAX - mv); mv = Math.min(o.mv, PLAN_MAX - la); return { mv, la }; }
-function planPool(p) { const o = planOwn(p); if (o.mv + o.la <= PLAN_MAX) return o; const w = p.towerPick; if (w && w.mv <= o.mv && w.la <= o.la && w.mv + w.la <= PLAN_MAX) return { mv: w.mv, la: w.la }; return towerAI(o); }
-function planLeft(p) { return (p.pool ? p.pool.mv + p.pool.la : 0) + (p.q || []).reduce((s, x) => s + x.filter(k => k !== 'seb').length, 0); }
-function planHas(p) { return (p.pool ? p.pool.mv + p.pool.la : 0) + (p.q || []).reduce((s, x) => s + x.length, 0) + (p.usedTok || 0) + (p.wt || 0); }
+function planOwn(p) { const c = PLAN_TOK[p.ch] || {}, t = c[p.side] || c.X || [2, 2], e = p.ext || { mv: 0, la: 0, jo: 0 }; return { mv: t[0] + e.mv + (p.horse ? 1 : 0), la: t[1] + e.la, jo: e.jo || 0 }; }
+function towerAI(o) { const jo = Math.min(o.jo || 0, PLAN_MAX); let mv = Math.min(o.mv, Math.max(0, 4 - Math.floor(jo / 2))), la = Math.min(o.la, PLAN_MAX - jo - mv); mv = Math.min(o.mv, PLAN_MAX - jo - la); return { mv, la, jo }; }
+function planPool(p) { const o = planOwn(p); if (ptot(o) <= PLAN_MAX) return o; const w = p.towerPick; if (w && w.mv <= o.mv && w.la <= o.la && (w.jo || 0) <= o.jo && ptot(w) <= PLAN_MAX) return { mv: w.mv, la: w.la, jo: w.jo || 0 }; return towerAI(o); }
+function planLeft(p) { return ptot(p.pool) + (p.q || []).reduce((s, x) => s + x.filter(k => k !== 'seb').length, 0); }
+function planHas(p) { return (p.pool ? ptot(p.pool) : 0) + (p.q || []).reduce((s, x) => s + x.length, 0) + (p.usedTok || 0) + (p.wt || 0); }
 function planGain(p, k, why) { if (p.wt) { log(`${nm(p)} sebesült: nem kaphat új akciótokent (${why})`, 'bad'); return false; } if (planHas(p) >= PLAN_MAX) return false; p.pool[k]++; log(`${nm(p)} +1 ${TOKI[k]} ${TOKN[k]} token (${why})`, 'good'); return true; }
 // Sebtoken (Dave, 2026-12-31): kidőléskor (3. seb) a következő kirakott lépés helyére kerül (azt a lépést kihagyod), a forduló végéig foglalja a helyet, és amíg nálad van, nem kaphatsz új akciótokent.
 function woundTok(p) { p.wt = (p.wt || 0) + 1;
   if (p.q && p.q.length && p.q[0][0] !== 'seb') { const lost = p.q[0].slice(); p.q[0].splice(0, p.q[0].length, 'seb'); log(`${nm(p)} 🩸 sebtokent kap: a kirakott lépése (${lost.map(k => TOKN[k]).join(' + ')}) kimarad`, 'bad'); }
-  else { const lost = []; for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const k = p.pool.la ? 'la' : 'mv'; p.pool[k]--; lost.push(TOKN[k]); } log(`${nm(p)} 🩸 sebtokent kap: egy lépése kimarad${lost.length ? ` (${lost.join(' + ')})` : ''}`, 'bad'); if (p.human && p.q) p.q.push(['seb']); } }
+  else { const lost = []; for (let i = 0; i < 2 && ptot(p.pool) > 0; i++) { const k = p.pool.la ? 'la' : p.pool.mv ? 'mv' : 'jo'; p.pool[k]--; lost.push(TOKN[k]); } log(`${nm(p)} 🩸 sebtokent kap: egy lépése kimarad${lost.length ? ` (${lost.join(' + ')})` : ''}`, 'bad'); if (p.human && p.q) p.q.push(['seb']); } }
 function woundTokEnd() { G.players.forEach(p => { if (!p.wt) return; log(`${nm(p)} felépül, eldobja a sebtokenjét`); p.wt = 0; }); } // Nscho-tschi a sima sebeket gyógyítja (+1 GYP), a sebtokent nem (Dave, 2026-12-31)
-function planAI(p) { while ((p.q || (p.q = [])).length < 2 && p.pool.mv + p.pool.la > 0) { const pr = [];
-    for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { const away = p.goal && p.goal.node !== p.pos; let k = i === 0 ? (away && p.pool.mv ? 'mv' : p.pool.la ? 'la' : 'mv') : (pr[0] === 'mv' ? (p.pool.la ? 'la' : 'mv') : (p.pool.mv && away ? 'mv' : p.pool.la ? 'la' : 'mv')); p.pool[k]--; pr.push(k); }
+function planAI(p) { while ((p.q || (p.q = [])).length < 2 && ptot(p.pool) > 0) { const pr = [];
+    for (let i = 0; i < 2 && ptot(p.pool) > 0; i++) { const away = p.goal && p.goal.node !== p.pos; let k = i === 0 ? (away && p.pool.mv ? 'mv' : p.pool.la ? 'la' : 'mv') : (pr[0] === 'mv' ? (p.pool.la ? 'la' : 'mv') : (p.pool.mv && away ? 'mv' : p.pool.la ? 'la' : 'mv')); p.pool[k]--; pr.push(k); }
     p.q.push(pr); } }
-function stepRoundStart() { if (G.plan) woundTokEnd(); G.players.forEach(p => { p.usedTok = 0; if (G.plan) p.fire = true; if (G.plan) { p.pool = planPool(p); p.q = []; p.hist = []; p.cap = p.pool.mv + p.pool.la; p.grid = null; p.gi = 0; p.towerPick = null; p.mv = 0; p.la = 0; } else { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); } p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
+function stepRoundStart() { if (G.plan) woundTokEnd(); G.players.forEach(p => { p.usedTok = 0; if (G.plan) p.fire = true; if (G.plan) { p.pool = planPool(p); p.q = []; p.hist = []; p.cap = ptot(p.pool); p.grid = null; p.gi = 0; p.towerPick = null; p.mv = 0; p.la = 0; } else { p.mv = STEP_MV + (p.horse ? 1 : 0); p.la = STEP_LA - (p.lost || 0); } p.lost = 0; p.passed = false; p.started = 0; p.usedR = {}; }); G.firstPass = null; }
 function stepPass(p) { if (p.passed) return; p.passed = true; if (G.firstPass == null) G.firstPass = p.id; log(`${nm(p)} passzol (pihen a forduló végéig)`); }
 function turnStart(p) {
   if (p.skip) { p.skip = 0; return false; }
@@ -721,15 +722,15 @@ function turnStart(p) {
   return true; }
 function aiStep(p) { if (!p.started) { p.started = 1; if (!turnStart(p)) { stepPass(p); return; } }
   if (G.plan) { // a gép tokenenként dönt (egyszerűsítés: a cél felé mozog, a célnál helyszíni akciót használ)
-    for (let i = 0; i < 2 && p.pool.mv + p.pool.la > 0; i++) { if (!p.goal) { p.goal = chooseTarget(p); p.goalAge = 0; }
-      const here = !p.goal || p.goal.node === p.pos; const k = (here && p.pool.la) || !p.pool.mv ? 'la' : 'mv'; p.pool[k]--;
-      p.mv = k === 'mv' ? 1 : 0; p.la = k === 'la' ? 1 : 0; p.usedTok++; p.curTok = k; takeTurn(p, true); p.curTok = null; } p.mv = 0; p.la = 0; // tábortűz: +1 helyszíni token
+    for (let i = 0; i < 2 && ptot(p.pool) > 0; i++) { if (!p.goal) { p.goal = chooseTarget(p); p.goalAge = 0; }
+      const here = !p.goal || p.goal.node === p.pos, want = here ? 'la' : 'mv'; const k = p.pool[want] ? want : p.pool[want === 'la' ? 'mv' : 'la'] && !p.pool.jo ? (want === 'la' ? 'mv' : 'la') : p.pool.jo ? 'jo' : (want === 'la' ? 'mv' : 'la'); p.pool[k]--;
+      p.joker = k === 'jo'; p.mv = k === 'mv' || k === 'jo' ? 1 : 0; p.la = k === 'la' || k === 'jo' ? 1 : 0; p.usedTok++; p.curTok = k; takeTurn(p, true); p.curTok = null; p.joker = false; } p.mv = 0; p.la = 0; // tábortűz: +1 helyszíni token
     if (planLeft(p) <= 0) stepPass(p); return; }
   if (p.mv + p.la <= 0) { stepPass(p); return; }
   const n0 = p.mv + p.la; takeTurn(p, true); if (p.mv + p.la >= n0) stepPass(p); else if (p.mv + p.la <= 0) stepPass(p); }
 function takeTurn(p, step) {
   const P = step && G.step; let acts;
-  if (P) { acts = Math.min(2, p.mv + p.la); }
+  if (P) { acts = p.joker ? 1 : Math.min(2, p.mv + p.la); }
   else {
   if (p.skip) { p.skip = 0; return; }
   if (p.captive) { if (p.ar + p.pr >= 4) payRansom(p, Math.min(2, p.ar)); else if (!tryEscape(p)) return; }
@@ -768,7 +769,7 @@ function takeTurn(p, step) {
     const near = INHABITED.filter(n => n !== p.pos && (n !== 'kiowa' || p.ch === 'T' || p.f.refuge || p.tollFree || p.pr >= 1)).sort((a, b) => DIST[p.pos][a] - DIST[p.pos][b])[0]; if (P && !MV()) break; const h1 = p.horse; if (P) p.horse = true; const u = moveToward(p, near, P ? 1 : acts); p.horse = h1; if (u > 0) spM(u); else if (P) break; else acts--;
   }
   // Tábortűz (Dave, 2026-12-25): +1 akció, játékonként 1×, háború kitörésekor és békekötéskor mindenkié újra ég. A gép akkor használja, ha itt azonnal teljesíthet valamit.
-  if (P) { if (p.fire && p.la <= 0 && p.curTok === 'la' && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; p.la++; log(`${nm(p)} tábortüzet rak: +1 helyszíni akció`, 'good'); } }
+  if (P) { if (p.fire && p.la <= 0 && (p.curTok === 'la' || p.curTok === 'jo') && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; p.la++; log(`${nm(p)} tábortüzet rak: +1 helyszíni akció`, 'good'); } }
   else if (p.fire && !p.captive && (hereSpecs(p).some(s => s.id !== 'Kotel') || p.hand.some(c => c.k === 'm' && c.loc.includes(p.pos) && c.ok(p) && canPay(p, c.cost)))) { p.fire = false; log(`${nm(p)} tábortüzet rak: +1 akció`, 'good'); if (!tryComplete(p)) tryMission(p); }
   p.goalAge = (p.goalAge || 0) + 1;
   // elakadt kéz: ha tele van, és semmi nem teljesíthető belátható időn belül, a legrosszabbat eldobja
