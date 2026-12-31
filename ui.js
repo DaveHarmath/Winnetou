@@ -231,7 +231,7 @@ async function loop() {
   while (!dead()) {
     if (G.over) { showFinal(); return; }
     if (G.step) { // passzolós fordulók (Dave, 2026-12-28)
-      if (!G.roundOn) { G.round++; G.players.forEach(p => { p.gifted = {}; }); log(`${G.round}. forduló`, 'ev'); stepRoundStart(); G.turnIdx = G.start || 0; G.roundOn = true; }
+      if (!G.roundOn) { G.round++; G.players.forEach(p => { p.gifted = {}; }); log(`${G.round}. forduló`, 'ev'); if (G.plan && G.round > 1) await towerBuild(); stepRoundStart(); G.turnIdx = G.start || 0; G.roundOn = true; }
       const ps = G.players[G.turnIdx];
       if (!ps.passed) { if (MP && !(ps.human ? isMe(ps) : G.driver === CID)) { G.cur = ps; render(); await waitRemote(); continue; }
         G.cur = ps; render();
@@ -263,26 +263,33 @@ const LA_TYPES = ['stay', 'take', 'blind', 'play', 'spec', 'ab', 'peace', 'unwar
 const pairTxt = pr => pr.map(k => `${TOKI[k]} ${TOKN[k]}`).join(' → ');
 // Karaktertábla – tokentábla (Dave, 2026-12-31): 4 oszlop (lépés), oszloponként 2 sor (1. és 2. akció). Csak annyi hely nyitott, ahány tokened van a fordulóban; a többi 🔒.
 const tokChip = (k, at) => `<span class="tok tok-${k}"${at || ''}>${TOKI[k]}<small>${k === 'seb' ? 'seb' : TOKN[k]}</small></span>`;
-function boardHTML(p, draft) { const cols = [];
-  (p.hist || []).forEach(t => cols.push({ t, s: 'done' }));
-  if (H && H.plan && G.cur === p) cols.push({ t: H.plan, s: 'cur', i: H.plan.length - H.tokNext.length - 1 });
-  (p.q || []).forEach(t => cols.push({ t, s: t[0] === 'seb' ? 'seb' : 'set' }));
-  (draft || []).forEach((t, j) => cols.push({ t, s: 'draft', j }));
-  while (cols.length < PLAN_MAX / 2) cols.push({ t: [], s: 'empty' });
-  let slot = 0; const cap = p.cap || 0;
-  const lbl = { done: 'elhasználva', cur: 'most', set: 'kirakva', seb: 'sebesült', draft: 'tervezd!', empty: '' };
-  return `<div class="tboard">${cols.slice(0, PLAN_MAX / 2).map((c, ci) => `<div class="tcol tc-${c.s}"><div class="th">${ci + 1}. lépés<br><small>${lbl[c.s]}</small></div>${[0, 1].map(r => { const s = slot++, k = c.s === 'seb' ? (r === 0 ? 'seb' : null) : c.t[r];
-    const locked = s >= cap && !k && c.s !== 'draft';
+function boardHTML(p, draft) {
+  const grid = draft ? draft.map((t, j) => ({ t, s: 'draft', j })) : (p.grid || []).map((t, j) => ({ t, s: t[0] === 'seb' ? 'seb' : j < p.gi ? 'done' : (j === p.gi && H && H.plan && G.cur === p) ? 'cur' : 'set' }));
+  while (grid.length < 2) grid.push({ t: [], s: 'empty' });
+  const lbl = { done: 'elhasználva', cur: 'most', set: 'kirakva', seb: 'sebesült', draft: 'tervezd!', empty: 'üres' };
+  const g = `<div class="tboard">${grid.map((c, ci) => `<div class="tcol tc-${c.s}"><div class="th">${ci + 1}. lépés<br><small>${lbl[c.s]}</small></div>${[0, 1].map(r => { const k = c.s === 'seb' ? (r === 0 ? 'seb' : null) : c.t[r];
     if (c.s === 'draft' && r < c.t.length) return `<div class="tslot ts-drop${k ? ' full' : ''}" data-ds="${c.j},${r}">${k ? tokChip(k, ` data-from="${c.j},${r}"`) : '<i>ide húzd</i>'}</div>`;
     if (c.s === 'draft') return `<div class="tslot ts-lock">–</div>`;
-    return `<div class="tslot${locked ? ' ts-lock' : ''}${c.s === 'cur' && r === c.i ? ' ts-now' : ''}">${k ? tokChip(k) : locked ? '🔒' : ''}</div>`; }).join('')}</div>`).join('')}</div>`; }
+    return `<div class="tslot${c.s === 'cur' && r === H.plan.length - H.tokNext.length - 1 ? ' ts-now' : ''}">${k ? tokChip(k) : ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+  const P = draft ? draft.P : p.pool || { mv: 0, la: 0 }, cap = p.cap || 0, cells = [];
+  ['mv', 'la'].forEach(k => { for (let i = 0; i < P[k]; i++) cells.push(tokChip(k, draft ? ` data-chip="${k}"${draft.sel === k ? ' style="outline:3px solid #d08a2a"' : ''}` : '')); });
+  while (cells.length < cap) cells.push('<span class="tcell used" title="ebben a fordulóban már kivetted">·</span>');
+  while (cells.length < PLAN_MAX) cells.push('<span class="tcell lock">🔒</span>');
+  const o = planOwn(p);
+  const sm = Math.max(0, o.mv + o.la - cap);
+  return `${g}<div class="tsupply"><b>Akciótorony (max. ${PLAN_MAX}):</b><div class="ttower">${cells.join('')}</div><div class="note" style="color:#5a4630">Akcióraktár: ${sm ? `${sm} token vár (a forduló végén beépítheted a toronyba)` : 'üres'}${p.wt ? ` · 🩸 sebtoken: ${p.wt} (a forduló végéig)` : ''}</div></div>`; }
+async function towerBuild() { // a forduló végén, az eseménylap után (Dave, 2026-12-31)
+  for (const p of G.players) { if (!p.human || (MP && !isMe(p))) continue; const o = planOwn(p); if (o.mv + o.la <= PLAN_MAX) continue; const opts = [];
+    for (let mv = Math.min(o.mv, PLAN_MAX); mv >= 0; mv--) { const la = Math.min(o.la, PLAN_MAX - mv); if (mv + la === Math.min(PLAN_MAX, o.mv + o.la)) opts.push({ l: `${mv} × 🥾 mozgás + ${la} × ✋ helyszíni`, v: mv + ',' + la }); }
+    const v = await ask('Akciótorony építése', `<p>Vége a fordulónak. ${esc(nm(p))}: a tokenjeidből (🥾 ${o.mv} · ✋ ${o.la}) legfeljebb ${PLAN_MAX} kerülhet a toronyba – ez lesz a következő forduló készlete. A többi az akcióraktárban vár.</p>`, opts);
+    const [mv, la] = v.split(',').map(Number); p.towerPick = { mv, la }; log(`${nm(p)} tornyot épít: 🥾 ${mv} + ✋ ${la}`); } }
 async function planPick(p, label, nCols) { // tokenek behúzása a következő oszlop(ok)ba; egérrel és ujjal is (pointer-események), koppintással is
   const P = { mv: p.pool.mv, la: p.pool.la }, draft = []; let left = P.mv + P.la;
   for (let j = 0; j < nCols && left > 0; j++) { const n = Math.min(2, left); draft.push(Array(n).fill(null)); left -= n; }
   let sel = null;
   const full = () => draft.every(c => c.every(Boolean));
-  const body = () => `<p>Húzd a tokeneket a karaktertáblád ${draft.length > 1 ? 'kijelölt oszlopaiba' : 'kijelölt oszlopába'}, abban a sorrendben, ahogy használni akarod (felső sor = a lépés 1. akciója). Telefonon: koppints egy tokenre, aztán egy üres helyre. Egy behúzott tokent visszavehetsz, amíg meg nem nyomod a „Kirakom” gombot; utána már nem változtathatsz.</p>
-    ${boardHTML(p, draft)}<div class="tsupply"><b>Karaktertáblád tartaléka:</b> ${['mv', 'la'].map(k => Array.from({ length: P[k] }, () => tokChip(k, ` data-chip="${k}"${sel === k ? ' style="outline:3px solid #d08a2a"' : ''}`)).join('')).join('') || '<i>elfogyott</i>'}</div>`;
+  const body = () => `<p>Válassz ki az akciótornyodból ${draft.flat().length} tokent, és húzd a 2×2-es táblába, abban a sorrendben, ahogy használni akarod (oszlop = lépés, felső sor = a lépés 1. akciója). Ez a két lépésedre szól. Telefonon: koppints egy tokenre, aztán egy üres helyre. Egy behúzott tokent visszavehetsz, amíg meg nem nyomod a „Kirakom” gombot; utána már nem változtathatsz.</p>
+    ${(draft.P = P, draft.sel = sel, boardHTML(p, draft))}`;
   const pr = ask(`Tervezés: ${label}`, body(), [{ l: 'Kirakom', v: 'ok' }], true);
   const mb = $('mb'), ok = () => { const b = $('mo').querySelector('button'); if (b) b.disabled = !full(); };
   const redraw = () => { mb.innerHTML = body(); ok(); };
@@ -300,12 +307,12 @@ async function planPick(p, label, nCols) { // tokenek behúzása a következő o
   mb.addEventListener('pointerdown', down); window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); mb.addEventListener('click', tap);
   ok(); await pr;
   mb.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); mb.removeEventListener('click', tap);
-  draft.forEach(c => p.q.push(c)); p.pool.mv = P.mv; p.pool.la = P.la; }
+  draft.forEach(c => p.q.push(c)); p.grid = draft.map(c => c); p.gi = 0; p.pool.mv = P.mv; p.pool.la = P.la; }
 async function planHuman(p) { // tervezős mód: 2 token lépésenként, a következő lépés tokenjei előre kirakva (Dave, 2026-12-31)
   if (!p.q) p.q = []; if (!p.pool) p.pool = planPool(p);
-  { const need = 2 - p.q.length; if (need > 0 && p.pool.mv + p.pool.la > 0) await planPick(p, need > 1 ? 'ez és a következő lépésed' : 'a következő lépésed', need); }
+  if (!p.q.length && p.pool.mv + p.pool.la > 0) await planPick(p, 'a következő két lépésed', 2);
   const pr = p.q.shift(); if (!pr) { stepPass(p); return; }
-  if (pr[0] === 'seb') { (p.hist || (p.hist = [])).push(pr); log(`${nm(p)} sebesülten kimarad ebből a lépésből (🩸)`, 'bad'); if (planLeft(p) <= 0) stepPass(p); return; }
+  if (pr[0] === 'seb') { (p.hist || (p.hist = [])).push(pr); p.gi = (p.gi || 0) + 1; log(`${nm(p)} sebesülten kimarad ebből a lépésből (🩸)`, 'bad'); if (planLeft(p) <= 0) stepPass(p); return; }
   H = { acts: 2, used: p.usedR || (p.usedR = {}), step: 0, plan: pr };
   for (let i = 0; i < pr.length && !over; i++) { p.mv = pr[i] === 'mv' ? 1 : 0; p.la = pr[i] === 'la' ? 1 : 0; H.tok = pr[i]; H.tokNext = pr.slice(i + 1); p.usedTok = (p.usedTok || 0) + 1;
     while (!over && p.mv + p.la > 0) { H.acts = p.mv + p.la; render(); const a = await nextAction(); if (a.type === 'quit') return;
@@ -316,7 +323,7 @@ async function planHuman(p) { // tervezős mód: 2 token lépésenként, a köve
       if (used > 0) { H.step++; if (a.type === 'move') p.mv--; else p.la -= used; } else if (used < 0) p.la -= used;
       await tokenGuesses(p); await railAsks(p); await showNotice(); render(); }
     if (p.q[0] && p.q[0][0] === 'seb' && H.tokNext.length) break; }
-  (p.hist || (p.hist = [])).push(pr); p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
+  (p.hist || (p.hist = [])).push(pr); p.gi = (p.gi || 0) + 1; p.mv = 0; p.la = 0; if (planLeft(p) <= 0) stepPass(p);
   while (p.hand.length > 5 && !over) { const i = await ask('Kézlimit: 5 lap', 'Válaszd ki, melyik lapot dobod el.', p.hand.map((c, i) => ({ l: c.n, v: i }))); G.discard.push(p.hand.splice(i, 1)[0]); }
   H = null; }
 async function humanStep(p) { // egy lépés passzolós módban: 1–2 akció
