@@ -238,8 +238,10 @@ section{margin-top:12px}
 #modal.on{display:flex}
 /* Mozgatható felugró ablak (Dave, 2026-12-31): a háttér átengedi az egeret/ujjat, így a tábla mögötte görgethető, nagyítható */
 #modal{background:rgba(0,0,0,.12);pointer-events:none}#modal .card{pointer-events:auto;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.55)}
-#modal #mt{cursor:move;user-select:none;-webkit-user-select:none;touch-action:none;padding-right:34px}
-#modal .mgrip{position:absolute;top:8px;right:10px;font-size:18px;opacity:.6;cursor:move;touch-action:none;user-select:none}
+#modal .card{cursor:move}#modal .card button,#modal .card .kv,#modal .card [data-chip],#modal .card [data-ds]{cursor:pointer}
+#modal .mbar{margin:-14px -14px 8px;padding:10px 14px;border-radius:14px 14px 0 0;background:rgba(255,255,255,.08);border-bottom:1px solid var(--line);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;font-size:12px;letter-spacing:.06em;color:var(--mute)}
+#modal .mbar span{display:inline-block;padding:2px 12px;border-radius:10px;background:rgba(255,255,255,.1)}
+#modal .card.dragging{opacity:.92;user-select:none}
 .tboard{display:flex;gap:6px;margin:8px 0;overflow-x:auto}.tcol{flex:1;min-width:64px;border:2px solid #c9a46a;border-radius:8px;padding:4px;background:#f6ecd8;display:grid;gap:4px}
 .tcol .th{text-align:center;font-weight:700;font-size:12px;color:#5a3a1a}.tcol .th small{font-weight:400;color:#7a6550}
 .tc-draft{border-color:#d08a2a;background:#fff3dc;box-shadow:0 0 0 2px #f0c070}.tc-done{opacity:.45}.tc-cur{border-color:#8a2a12}.tc-seb{border-color:#a01818;background:#f6dcdc}.tc-empty{background:#efe6d4}
@@ -296,7 +298,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     </div>
     <div class="row" style="margin-top:14px"><button class="main" id="start">Játék indítása</button><button class="main" id="resume" hidden>Folytatás</button><button id="lobbynew">Parti barátokkal (ők választanak karaktert)</button></div>
     <p class="note"><b>Parti barátokkal:</b> te kiválasztod a játékosok számát és a saját karakteredet, kapsz egy meghívó linket. Aki megnyitja, maga választ karaktert; ha mindenki megvan, te indítod. A maradék helyeken a gép játszik.</p>
-    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-31 za</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
+    <p class="note">A játék órája a Vasparipa: minden forduló végén épül 1 sín (ha nincs bandita a vonal végén), és amikor elkészül a 15. sín, vége a játéknak. Két állomáson szavaztok, merre menjen tovább: a szerződés szerint, vagy az apacs föld felé. A legtöbb győzelmi pont (GYP) nyer. A szabályok a szimulátorral egyeznek (tesztkészlet v1 + Dave 2026-12-20-i döntései). Grafika nélküli prototípus. <b>Verzió: 2026-12-31 zb</b> (ha nem ezt látod, töltsd újra az oldalt).</p>
   </div>
   <div class="card" style="margin-top:14px">
     <h2>Csatlakozás partihoz</h2>
@@ -341,7 +343,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   </div>
 </div>
 
-<div id="modal"><div class="card" role="dialog" aria-modal="false"><span class="mgrip" title="Fogd meg és húzd el az ablakot">✥</span><h2 id="mt" title="Fogd meg és húzd el az ablakot"></h2><div id="mb"></div><div class="opts" id="mo"></div></div></div>
+<div id="modal"><div class="card" role="dialog" aria-modal="false"><div class="mbar" title="Fogd meg itt, és húzd el az ablakot"><span>✥ fogd meg és húzd</span></div><h2 id="mt"></h2><div id="mb"></div><div class="opts" id="mo"></div></div></div>
 
 <div id="rbmodal" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(20,12,6,.72);padding:2vh 2vw">
   <div style="height:100%;display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden">
@@ -356,10 +358,10 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   document.getElementById('rbopen').addEventListener('click', () => { if (!f.src) f.src = 'szabalykonyv.html'; m.hidden = false; });
   document.getElementById('rbclose').addEventListener('click', () => { m.hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; }); }</script>
-<script src="engine.js"></script>
-<script src="szovegek.js"></script>
-<script src="p2p.js"></script>
-<script src="ui.js"></script>
+<script src="engine.js?v=zb"></script>
+<script src="szovegek.js?v=zb"></script>
+<script src="p2p.js?v=zb"></script>
+<script src="ui.js?v=zb"></script>
 <script>if (!(window.claude && window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
